@@ -1,4 +1,4 @@
-import { TASKS, parse } from "./prompts.js";
+import { TASKS, parse, pickNumber } from "./prompts.js";
 import { flags } from "./scam.js";
 import { fit, LABEL } from "./fit.js";
 import { PROGRAMMES } from "./programmes.js";
@@ -206,7 +206,7 @@ $("profile").onsubmit = e => { e.preventDefault(); busy($("pick"), "Comparing yo
   if (!options.length) return toast("Nothing to pick from. Try another field or place.");
   try {
     const got = await ai("picks", { student: state.me, options: options.map((r, i) => ({ id: "o" + i, text: `${r.t} | ${r.c} | ${placeOf(r)} | ${LABEL[fit(r, state.me).v]} | ${fit(r, state.me).why.map(w => w.t).join(", ")} | ${(r.x.skills || []).join(", ")}` })) });
-    picks = {}; (got.picks || []).slice(0, 5).forEach((p, i) => { const n = /^o(\d+)$/.exec(String(p.id).trim()), r = n && options[+n[1]]; if (r && !picks[r.id]) picks[r.id] = { why: p.why, rank: i }; });
+    picks = {}; (got.picks || []).slice(0, 5).forEach((p, i) => { const r = options[pickNumber(p?.id)]; if (r && typeof p.why === "string" && !picks[r.id]) picks[r.id] = { why: p.why, rank: i }; });
     const n = Object.keys(picks); if (!n.length) throw new Error("no picks");
     const a = n.filter(id => g.open.some(r => r.id === id)).length; state.tab = a ? "open" : "ask";
     toast(`Your picks are at the top. Open to you: ${a}. Ask first: ${n.length - a}.`);

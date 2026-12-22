@@ -1,5 +1,5 @@
 import assert from "node:assert"; import test from "node:test";
-import { flags } from "../site/scam.js"; import { fit } from "../site/fit.js"; import { TASKS, parse } from "../site/prompts.js"; import { onRequestPost } from "../functions/api/ai.js";
+import { flags } from "../site/scam.js"; import { fit } from "../site/fit.js"; import { TASKS, parse, pickNumber } from "../site/prompts.js"; import { onRequestPost } from "../functions/api/ai.js";
 test("scam rules", () => {
   assert.ok(flags("Congratulations! Pay a refundable security deposit of Rs 2000 by UPI within 24 hours. hr.google@gmail.com").length >= 4);
   assert.ok(flags("Come to Dubai on a visit visa, we will convert it").length);
@@ -33,14 +33,26 @@ test("pay warnings", () => {
   assert.equal(v({}).v, "open"); assert.equal(v({ pay: { v: "commission" } }).v, "ask"); assert.match(v({ pay: { v: "paid", not: "first month is unpaid" } }).why[0].t, /unpaid/); assert.equal(v({ promo: true }).v, "ask");
 });
 const store = new Map(); globalThis.caches = { default: { match: async k => store.get(k.url)?.clone(), put: async (k, v) => void store.set(k.url, v) } };
-const call = (body, { origin = "https://d.test", ip = "1", run = async () => ({ response: '{"ok":true}' }) } = {}) =>
+const call = (body, { origin = "https://d.test", ip = "1", run = async () => ({ response: GOOD }) } = {}) =>
   onRequestPost({ request: new Request("https://d.test/api/ai", { method: "POST", headers: { Origin: origin, "CF-Connecting-IP": ip }, body: typeof body === "string" ? body : JSON.stringify(body) }), env: { AI: { run } } });
+const GOOD = '{"verdict":"Be careful","reasons":["x"],"reply":"y"}';
 const good = { task: "scam", data: { offer: "hi" } };
 test("server function", async () => {
-  assert.deepEqual(await (await call(good)).json(), { ok: true });
+  assert.deepEqual(await (await call(good)).json(), JSON.parse(GOOD));
   assert.equal((await call(good, { origin: "https://evil.test" })).status, 403);
   for (const b of ["{", "null", { task: "constructor", data: {} }, { task: "scam" }]) assert.equal((await call(b)).status, 400);
   assert.equal((await call("x".repeat(20001))).status, 413);
   const err = console.error; console.error = () => {}; assert.equal((await call(good, { run: async () => { throw new Error("quota"); } })).status, 503); console.error = err;
   let last; for (let i = 0; i < 21; i++) last = await call(good, { ip: "9" }); assert.equal(last.status, 429);
+});
+
+test("messy AI replies", async () => {
+  const live = '{\n  "picks": [\n    {\n      "id": "o1",\n      "why": "You know \\"SQL\\", they use it."\n    },\n    {\n      "id": "option o12",\n      "why": "Open to beginners."\n    ]\n}';
+  assert.throws(() => JSON.parse(live)); assert.deepEqual(parse(live).picks.map(p => [pickNumber(p.id), p.why]), [[1, 'You know "SQL", they use it.'], [12, "Open to beginners."]]);
+  assert.equal(parse('{"message":"Hi,\n\nI am Asha","a":[1,],}').message, "Hi,\n\nI am Asha"); assert.equal(pickNumber("none"), -1);
+  const err = console.error, logs = []; console.error = (...a) => logs.push(a.join(" "));
+  const used = [], run = replies => async m => { used.push(m); return { response: replies[used.length - 1] }; }, picks = { task: "picks", data: {} };
+  assert.equal((await (await call(picks, { ip: "a", run: run([live]) })).json()).picks.length, 2); assert.equal(used.length, 1); used.length = 0;
+  assert.equal((await (await call(good, { ip: "b", run: run(["secret sorry", JSON.parse(GOOD)]) })).json()).verdict, "Be careful"); assert.equal(used.length, 2); used.length = 0;
+  assert.equal((await call(good, { ip: "c", run: run(["no", '{"verdict":1}']) })).status, 503); assert.ok(!logs.join().includes("secret")); console.error = err;
 });

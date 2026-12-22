@@ -38,8 +38,20 @@ Read this resume. Leave a value empty when it is not there. "about" is at most 8
 JSON: {"name":"...","course":"college, course and year","skills":"comma separated","about":"..."}`,
 };
 
+// Small models often put real line breaks inside text, leave a comma at the end, or forget a bracket.
 export function parse(text) {
-  const a = text.indexOf("{"), b = text.lastIndexOf("}");
-  if (a < 0 || b < a) throw new Error("The AI reply had no JSON");
-  return JSON.parse(text.slice(a, b + 1));
+  const a = text.indexOf("{"), b = text.lastIndexOf("}"), body = text.slice(a, b + 1);
+  if (a >= 0 && b > a) for (const t of [body, body.replace(/"(?:[^"\\]|\\.)*"/gs, s => s.replace(/\r?\n/g, "\\n").replace(/\t/g, " ")).replace(/,(\s*[}\]])/g, "$1")])
+    try { return JSON.parse(t); } catch {}
+  const picks = [...text.matchAll(/"id"\s*:\s*"?([^",}\n]+)"?\s*,\s*"why"\s*:\s*"((?:[^"\\\n]|\\.)*)"/g)].map(m => ({ id: m[1].trim(), why: m[2].replace(/\\(.)/g, "$1") }));
+  if (picks.length) return { picks };
+  throw new Error("The AI reply was not readable");
 }
+export const pickNumber = id => { const m = /^\D*(\d+)\b/.exec(String(id)); return m ? +m[1] : -1; };
+const str = v => typeof v === "string" && v.trim() !== "";
+export const USABLE = {
+  picks: r => Array.isArray(r?.picks) && r.picks.some(p => pickNumber(p?.id) >= 0 && str(p.why)),
+  kit: r => str(r?.message) && Array.isArray(r.project?.steps) && Array.isArray(r.questions),
+  scam: r => str(r?.verdict) && Array.isArray(r.reasons) && str(r.reply),
+  resume: r => ["name", "course", "skills", "about"].some(k => str(r?.[k])),
+};
