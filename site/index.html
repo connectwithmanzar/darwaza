@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Darwaza internships</title>
+<meta name="claude:search" content="An internship checker for college students looking in India and the Gulf. It reads employers' posts and sorts internships into open to you, ask first and not for you, quoting the employer. AI picks matches and writes messages. It also lists paid programmes, checks offers for scam signs and tracks replies. Bright pink page with a teal double door. Also called a job board, internship portal or career assistant.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="See which internships in India and the Gulf you can actually get, with proof from the employer's post. Free for students.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Hind:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0f17);--ink:light-dark(#2b1020,#fbeef3);--soft:light-dark(#6d4a5c,#cfaebd);--line:light-dark(#ecd3de,#4a2a3a);--wall:light-dark(#d62866,#8a1740);--teal:light-dark(#0b6464,#2aa39d);--tealink:light-dark(#fff,#06201f);--sun:#ffd23f;--tint:light-dark(#fdeef4,#2c1722)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Hind,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.logo{font-family:"Baloo 2",Hind,sans-serif;font-weight:700;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5vw,52px);text-wrap:balance}h2{font-size:32px}h3{font-size:21px;line-height:1.2}
+p{margin:0}a{color:inherit}
+.band{padding:clamp(24px,4vw,52px) max(16px,calc((100vw - 1180px)/2))}
+header{background:var(--wall);color:#fff;padding:10px max(16px,calc((100vw - 1180px)/2));display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center}
+.logo{font-size:28px;margin-right:auto;text-decoration:none}
+nav{display:flex;flex-wrap:wrap}nav a{padding:10px 12px;min-height:44px;text-decoration:none;border-bottom:3px solid transparent}nav a[aria-current]{border-color:var(--sun);font-weight:600}
+.hero{background:var(--wall);color:#fff;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 48px;padding-bottom:0;align-items:end}
+.hero>div{padding-bottom:36px;display:grid;gap:18px}.hero svg{width:100%;display:block;max-height:560px}
+.leaf{transition:transform .9s ease}.l{transform-origin:112px 0}.r{transform-origin:388px 0}.open .l{transform:scaleX(.42)}.open .r{transform:scaleX(.42)}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wide{grid-column:1/-1}
+label{display:grid;gap:4px;font-weight:500;font-size:16px}
+input,select,textarea,button,.btn{font:inherit;font-size:16px;border-radius:8px;min-height:44px}
+input,select,textarea{width:100%;padding:9px 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}textarea{resize:vertical}
+.check{display:flex;gap:10px;align-items:center;min-height:44px}.check input{width:20px;min-height:20px;height:20px;accent-color:var(--teal)}
+button,.btn{border:1px solid var(--teal);background:none;color:var(--ink);padding:9px 16px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.go{background:var(--teal);color:var(--tealink)}.sun{background:var(--sun);border-color:var(--sun);color:#2b1020}button:disabled{opacity:.6;cursor:wait}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}main :focus-visible,dialog :focus-visible{outline-color:var(--teal)}.hero :focus-visible{outline-color:var(--sun)}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.grow{flex:1 1 240px}.tick{display:flex;align-items:center;gap:8px;min-height:44px}.tick input{width:22px;height:22px;min-height:0;margin:0}
+#search{align-items:end}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:8px}
+[role=tablist]{display:flex;flex-wrap:wrap;gap:8px}[role=tab][aria-selected=true]{background:var(--teal);color:var(--tealink)}
+.soft{color:var(--soft)}.small{font-size:15px}
+.list{list-style:none;margin:0;padding:0}.list>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;padding:20px 0;border-bottom:1px solid var(--line);align-items:center}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.facts{display:flex;flex-wrap:wrap;gap:2px 20px;margin-top:4px}.facts b{font-weight:600}.say{margin-top:8px}.say q{color:var(--soft)}.new{background:var(--teal);color:var(--tealink);border-radius:5px;padding:1px 8px;font:600 15px/1.5 Hind,sans-serif;margin-left:6px}.why{background:var(--sun);color:#2b1020;padding:6px 12px;border-radius:6px;margin-top:8px;width:fit-content}
+.tag{color:light-dark(#a3124a,#ff9dbd);font-weight:600}
+#more{margin:20px auto 0;display:flex}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}.stack{display:grid;gap:14px;align-content:start}
+.panel{background:var(--tint);padding:20px;border-radius:12px}
+ul.plain,ol{margin:0;padding-left:22px}li+li{margin-top:4px}
+dialog{border:0;border-radius:14px;padding:0;width:min(760px,calc(100vw - 24px));max-height:92vh;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#2b1020b3}
+.dh{background:var(--wall);color:#fff;padding:18px 20px;display:flex;gap:16px;justify-content:space-between;align-items:start}.dh button{color:#fff;border-color:#fff}
+.db{padding:20px;display:grid;gap:20px}.db textarea{min-height:230px}
+#toast{position:fixed;inset:auto 16px 16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;display:flex;gap:14px;align-items:center;z-index:9}#toast button{color:inherit;border-color:currentColor}
+footer{background:var(--wall);color:#fff}[hidden]{display:none!important}
+@media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}.hero svg{max-height:230px}.list>li{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){form{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.leaf{transition:none}}
+</style></head><body>
+<header><a class="logo" href="#find">Darwaza</a><nav aria-label="Main"><a href="#find">Find</a><a href="#my-applications">My applications</a><a href="#scam-check">Scam check</a></nav></header>
+<main>
+<section id="v-find">
+ <div class="band hero">
+  <div>
+   <h1>Know which internships you can actually get</h1>
+   <p id="count">Reading today's internships…</p>
+   <form id="profile">
+    <label>You are<select id="level"><option value="ug">A bachelor's student</option><option value="pg">A master's student</option><option value="phd">A PhD student</option><option value="grad">A recent graduate</option></select></label>
+    <label>Graduating in<select id="grad"></select></label>
+    <label>Work experience<select id="exp"><option value="0">None yet</option><option value="3">About 3 months</option><option value="6">About 6 months</option><option value="12">A year or more</option></select></label>
+    <label>You live in<select id="home"><option value="india">India</option><option value="gulf">The Gulf, as a resident</option><option value="national">The Gulf, as a citizen</option></select></label>
+    <label>Field<select id="field"></select></label>
+    <label>Where do you want to work?<select id="where"></select></label>
+    <details class="wide" id="more-me"><summary>Add skills or paste your resume</summary>
+     <div class="stack">
+      <label>Skills<input id="skills" placeholder="Excel, Python, Canva, Arabic" autocomplete="off"></label>
+      <label>Your name<input id="name" autocomplete="name"></label>
+      <label>College and course<input id="course" placeholder="BCom, Delhi University"></label>
+      <label>About you, or your resume text<textarea id="about" rows="5"></textarea></label>
+      <button type="button" class="sun" id="fill">Fill my details from this resume</button>
+      <p class="small">Your details stay in this browser. They go to the AI only when you press an AI button.</p>
+     </div></details>
+    <button class="sun wide" id="pick">Let AI pick my best five</button>
+   </form>
+  </div>
+  <svg id="door" viewBox="0 0 500 520" role="img" aria-label="A teal double door in a pink wall, opening onto a sunny city"><defs><clipPath id="arch"><path d="M112 520V210Q112 175 140 165Q146 122 184 112Q202 74 250 56Q298 74 316 112Q354 122 360 165Q388 175 388 210V520Z"/></clipPath><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ffd23f"/><stop offset="1" stop-color="#ff9a5c"/></linearGradient></defs>
+   <path d="M62 520V200Q62 60 250 8Q438 60 438 200V520Z" fill="#00000022"/><path d="M72 520V204Q72 70 250 20Q428 70 428 204V520Z" fill="#fff3e0"/><path d="M92 520V206Q92 90 250 38Q408 90 408 206V520Z" fill="#0b6464"/>
+   <g clip-path="url(#arch)"><path fill="url(#sky)" d="M100 40h300v480H100z"/><circle cx="250" cy="215" r="48" fill="#fff6cf"/><path fill="#e8764f" d="M100 400h60v-70q22-36 44 0v70h30V290l16-90 16 90v110h30v-90h36v90h68v120H100z"/><path fill="#a63a55" d="M100 440h110q40-60 80 0h110v80H100z"/><path d="M215 520l20-70h30l20 70z" fill="#ffe9b0"/>
+    <g class="leaf l"><path fill="#138a86" d="M112 40h138v480H112z"/><path fill="#0b6464" d="M240 40h10v480h-10zM130 190h94v90h-94zM130 298h94v90h-94zM130 406h94v90h-94z"/><path fill="#17a09a" d="M138 198h86v82h-86zM138 306h86v82h-86zM138 414h86v82h-86z"/><g fill="#ffd23f"><circle cx="181" cy="239" r="10"/><circle cx="181" cy="347" r="10"/><circle cx="181" cy="455" r="10"/></g><circle cx="232" cy="345" r="9" fill="none" stroke="#ffd23f" stroke-width="5"/></g>
+    <g class="leaf r"><path fill="#0f7a77" d="M250 40h138v480H250z"/><path fill="#095454" d="M250 40h8v480h-8zM276 190h94v90h-94zM276 298h94v90h-94zM276 406h94v90h-94z"/><path fill="#138a86" d="M284 198h86v82h-86zM284 306h86v82h-86zM284 414h86v82h-86z"/><g fill="#ffd23f"><circle cx="327" cy="239" r="10"/><circle cx="327" cy="347" r="10"/><circle cx="327" cy="455" r="10"/></g><circle cx="268" cy="345" r="9" fill="none" stroke="#ffd23f" stroke-width="5"/></g></g></svg>
+ </div>
+ <div class="band">
+  <div class="bar" id="search"><label class="grow">Search<input id="find-text" type="search" placeholder="Role, company or city" autocomplete="off"></label><label class="tick"><input id="paid-only" type="checkbox"> Paid only</label></div>
+  <div class="bar"><div role="tablist" aria-label="Type of opportunity"><button role="tab" id="t-open" aria-controls="results">Open to you</button><button role="tab" id="t-ask" aria-controls="results">Ask first</button><button role="tab" id="t-no" aria-controls="results">Not for you</button><button role="tab" id="t-paid" aria-controls="results">Paid programmes</button><button role="tab" id="t-pitch" aria-controls="results">Cold pitch</button></div></div>
+  <p class="soft" id="explain"></p>
+  <ul class="list" id="results" role="tabpanel" aria-live="polite"></ul><button id="more" hidden>Show more</button>
+ </div>
+</section>
+<section id="v-my-applications" class="band" hidden><div class="stack"><h2>My applications</h2><p class="soft">Saved in this browser only. Follow up once, about a week after you write.</p><div class="bar"><p id="rate"></p><button id="copyrate">Copy my results</button></div><ul class="list" id="tracked"></ul></div></section>
+<section id="v-scam-check" class="band" hidden><div class="two">
+ <div class="stack"><h2>Is this offer a scam?</h2><label>Paste the message, email or offer letter<textarea id="offer" rows="11" placeholder="Remove your phone number, passport number and other private details first"></textarea></label><button class="go" id="check">Check with AI</button><div id="verdict" aria-live="polite"></div></div>
+ <div class="stack"><div class="panel stack"><h3>Before you say yes</h3><ul class="plain"><li>Don't pay a registration fee, security deposit, training fee or visa fee to get hired.</li><li>Find the role on the company's own website, not on a link someone sent you.</li><li>Don't work in the Gulf on a visit or tourist visa.</li><li>Don't share your OTP, bank details or original documents.</li></ul></div>
+ <div class="stack"><h3>Check or report</h3><p><b>UAE:</b> check the offer with the labour ministry at <a href="https://www.mohre.gov.ae">mohre.gov.ae</a> or 600590000.</p><p><b>India:</b> if you have paid someone, call 1930 and report it at <a href="https://cybercrime.gov.in">cybercrime.gov.in</a>.</p></div></div>
+</div></section>
+</main>
+<footer class="band"><p><b>Your privacy:</b> there are no accounts. Your details, resume and applications stay in this browser. When you press an AI button, the text you entered is sent to the AI service to write your answer, and Darwaza doesn't keep it.</p><p>Listings come from employers' public career pages and Unstop. Darwaza is not a recruiter and does not represent these companies. Always confirm visa rules, pay and eligibility with the employer. The checks read the employer's post by rule and can miss things, so read the post before you apply. AI can make mistakes too.</p></footer>
+<dialog id="kit" aria-labelledby="kt"><div class="dh"><div><h3 id="kt"></h3><p id="ks"></p></div><button id="kx">Close</button></div><div class="db" id="kb"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body></html>

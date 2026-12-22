@@ -1,0 +1,10 @@
+.cache/
+__pycache__/
+.wrangler/
+node_modules/
+.DS_Store
+# private: plan, research and local settings
+.claude/
+LAUNCH.md
+reports/
+research_notes/

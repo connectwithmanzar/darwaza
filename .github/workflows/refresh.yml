@@ -1,0 +1,23 @@
+name: Refresh internships
+on:
+  schedule: [{ cron: "30 1 * * *" }]   # 07:00 in India, 05:30 in the UAE
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: refresh
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4   # posts read before are not fetched again
+        with: { path: pipeline/.cache, key: "posts-${{ github.run_id }}", restore-keys: posts- }
+      - run: python3 pipeline/test_refresh.py
+      - run: python3 pipeline/refresh.py --budget 2400
+      - run: |
+          git config user.name "darwaza-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add site/jobs.json
+          git diff --cached --quiet || (git commit -m "Refresh internships" && git push)

@@ -1,0 +1,7 @@
+// Paid programmes that job boards miss. Each fact was checked on the official page on 22 December 2026.
+export const PROGRAMMES = [
+  { name: "KAUST Visiting Student Research Program", place: "Saudi Arabia, on campus", pay: "US$1,000 a month, plus housing and return flights", who: "Third year bachelor's or above, and master's students, in science or engineering. Minimum GPA 3.5 out of 4 or equivalent.", when: "Apply all year. Lasts 2 to 6 months.", url: "https://admissions.kaust.edu.sa/study/internships" },
+  { name: "Google Summer of Code 2027", place: "Remote", pay: "US$750 to US$3,000 in India, depending on project size", who: "Age 18 or over, and a student or new to open source. You work on open source software.", when: "Apply 15 to 30 March 2027.", from: "2027-03-15", to: "2027-03-30", url: "https://developers.google.com/open-source/gsoc/timeline" },
+  { name: "Outreachy", place: "Remote", pay: "US$7,000 for three months", who: "Age 18 or over, from a group facing bias in technology where they live. Not only coding. Read the eligibility rules first.", when: "Students in India can join the May to August round. Check the site for dates.", url: "https://www.outreachy.org/docs/applicant/" },
+  { name: "CERN Summer Student Programme 2027", place: "Switzerland, on site", pay: "94 Swiss francs a day towards living costs", who: "Students in physics, engineering, computing and other fields. Check the country rules.", when: "Listed now for summer 2027. Check the closing date on the site.", url: "https://careers.cern/programmes/summer-studentship/" },
+];

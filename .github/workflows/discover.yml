@@ -1,0 +1,22 @@
+name: Find new employers
+on:
+  schedule: [{ cron: "30 20 * * 6" }]   # Sundays, 02:00 in India
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: refresh
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          for s in greenhouse ashby lever keka zoho; do python3 pipeline/discover.py $s --budget 5400 --no-merge & done; wait
+          python3 pipeline/discover.py
+      - run: |
+          git config user.name "darwaza-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add pipeline/companies.json pipeline/discovered
+          git diff --cached --quiet || (git commit -m "Add new employers" && git push)
