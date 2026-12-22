@@ -2,7 +2,7 @@
 // Prompts live on the server, so this endpoint cannot be used as a general free chatbot.
 import { TASKS, USABLE, parse } from "../../site/prompts.js";
 const reply = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-const PER_HOUR = 20;
+const PER_HOUR = 40;   // a whole campus can share one address, so this is not per student
 // The first model is cheap. The second costs far more of the free allowance, so it only runs when the first reply can't be used.
 const MODELS = [["@cf/meta/llama-3.1-8b-instruct-fp8-fast", {}], ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", { response_format: { type: "json_object" } }]];
 

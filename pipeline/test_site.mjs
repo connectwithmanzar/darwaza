@@ -1,5 +1,5 @@
 import assert from "node:assert"; import test from "node:test";
-import { flags } from "../site/scam.js"; import { fit } from "../site/fit.js"; import { TASKS, parse, pickNumber } from "../site/prompts.js"; import { onRequestPost } from "../functions/api/ai.js";
+import { flags } from "../site/scam.js"; import { fit } from "../site/fit.js"; import { TASKS, parse, pickNumber } from "../site/prompts.js"; import { candidates, hasSkill } from "../site/match.js"; import { onRequestPost } from "../functions/api/ai.js";
 test("scam rules", () => {
   assert.ok(flags("Congratulations! Pay a refundable security deposit of Rs 2000 by UPI within 24 hours. hr.google@gmail.com").length >= 4);
   assert.ok(flags("Come to Dubai on a visit visa, we will convert it").length);
@@ -43,7 +43,7 @@ test("server function", async () => {
   for (const b of ["{", "null", { task: "constructor", data: {} }, { task: "scam" }]) assert.equal((await call(b)).status, 400);
   assert.equal((await call("x".repeat(20001))).status, 413);
   const err = console.error; console.error = () => {}; assert.equal((await call(good, { run: async () => { throw new Error("quota"); } })).status, 503); console.error = err;
-  let last; for (let i = 0; i < 21; i++) last = await call(good, { ip: "9" }); assert.equal(last.status, 429);
+  let last; for (let i = 0; i < 41; i++) last = await call(good, { ip: "9" }); assert.equal(last.status, 429);
 });
 
 test("messy AI replies", async () => {
@@ -55,4 +55,18 @@ test("messy AI replies", async () => {
   assert.equal((await (await call(picks, { ip: "a", run: run([live]) })).json()).picks.length, 2); assert.equal(used.length, 1); used.length = 0;
   assert.equal((await (await call(good, { ip: "b", run: run(["secret sorry", JSON.parse(GOOD)]) })).json()).verdict, "Be careful"); assert.equal(used.length, 2); used.length = 0;
   assert.equal((await call(good, { ip: "c", run: run(["no", '{"verdict":1}']) })).status, 503); assert.ok(!logs.join().includes("secret")); console.error = err;
+});
+
+test("which internships the AI may choose from", () => {
+  assert.ok(!hasSkill("Trainee, Email", "ai")); assert.ok(hasSkill("AI Intern", "ai")); assert.ok(hasSkill("Dev, C++", "c++")); assert.ok(!hasSkill("Dev, C++", "c")); assert.ok(hasSkill("R, SQL", "r"));
+  const today = "2026-12-22", P = (id, o = {}) => ({ id, c: "Co" + id, t: "Intern", n: "India", f: "Software", d: "2026-12-20", e: "2027-01-10", ...o, x: { student: { v: true, q: "students" }, ...o.x } });
+  const run = (list, me = {}, more = {}) => candidates(list, { field: "Software", ...me }, { today, ...more }).map(r => r.id), five = [1, 2, 3, 4, 5].map(i => P("p" + i));
+  assert.deepEqual(run([...five, P("late", { e: today }), P("old", { e: "", d: "2026-10-01" }), P("promo", { x: { promo: true } }), P("comm", { x: { pay: { v: "commission" } } }), P("free", { x: { pay: { v: "unpaid" } } }), P("phd", { x: { level: { v: "phd" } } })]).sort(), ["p1", "p2", "p3", "p4", "p5"]);
+  assert.deepEqual(run([P("a"), P("free", { x: { pay: { v: "unpaid" } } })]).length, 2);           // unpaid only when little else is left
+  assert.equal(run([...five, P("b", { c: "Cop1" })]).length, 5); assert.equal(run([P("a", { c: "Same" }), P("b", { c: "Same", e: "", d: "2026-09-01" }), P("late", { e: today })]).length, 2);
+  assert.ok(!run(five, {}, { skip: new Set(["p1", "p2"]) }).some(id => ["p1", "p2"].includes(id)));
+  assert.equal(run([...five, P("sql", { x: { skills: ["SQL"] } })], { skills: "SQL" })[0], "sql");
+  const many = Array.from({ length: 40 }, (_, i) => P("i" + i)), gulf = Array.from({ length: 12 }, (_, i) => P("g" + i, { n: "UAE" }));
+  assert.equal(run([...many, ...gulf]).filter(id => id[0] === "g").length, 8); assert.equal(run([...many, ...gulf]).length, 25); assert.equal(run([many[0], ...gulf]).length, 13); assert.equal(run(many).length, 25);
+  assert.equal(run(Array.from({ length: 9 }, (_, i) => P("x" + i)), { field: "Any field" }).length, 5);
 });

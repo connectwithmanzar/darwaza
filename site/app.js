@@ -1,4 +1,5 @@
 import { TASKS, parse, pickNumber } from "./prompts.js";
+import { candidates, daysTo, score as base } from "./match.js";
 import { flags } from "./scam.js";
 import { fit, LABEL } from "./fit.js";
 import { PROGRAMMES } from "./programmes.js";
@@ -14,16 +15,16 @@ const REPLIED = ["Got a reply", "Interview", "Offer", "Rejected"];
 const INPUTS = ["level", "grad", "exp", "home", "field", "where", "skills", "name", "course", "about"];
 const TABS = ["open", "ask", "no", "paid", "pitch"];
 const EXPLAIN = {
-  open: "The employer's post says someone like you can apply. Where the post has a clear line, we quote it so you can check.",
-  ask: "Nothing rules you out, but the post leaves something important unsaid. Ask before you spend time on it.",
-  no: "Skip these. The post rules you out, and here is the line that does it.",
-  paid: "Structured programmes with published pay that job boards often miss. Checked on the official pages on 22 December 2026.",
-  pitch: "No internship is advertised here. These employers posted a job in the last 45 days that says beginners are welcome, so asking about an internship is reasonable. Try the open ones first.",
+  open: "The post says students or beginners like you can apply, and we found nothing that rules you out.",
+  ask: "Nothing rules you out, but something important is unclear. Ask the employer before you spend time on it.",
+  no: "The post asks for something you don't have. We show the employer's line so you can check.",
+  paid: "Programmes with published pay that job boards often miss. Checked on the official pages on 22 December 2026.",
+  pitch: "No internship is advertised here. These employers have a job open to beginners, so you can ask if they take interns.",
 };
 
 /* ---------- saved state ---------- */
 const KEY = "darwaza2";
-let state = { me: {}, tracked: [], tab: "open", seen: null };
+let state = { me: {}, tracked: [], tab: "open", seen: null, picks: null };
 try {
   const now = JSON.parse(localStorage.getItem(KEY) || "null"), old = JSON.parse(localStorage.getItem("darwaza1") || "null");
   if (now) state = { ...state, ...now };
@@ -44,9 +45,10 @@ async function ai(task, data) {
     return parse((await sample(TASKS[task](data))).text);
   }
   const r = await fetch("api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task, data }), signal: AbortSignal.timeout(45000) });
-  if (!r.ok) throw new Error("AI unavailable");
+  if (!r.ok) throw Object.assign(new Error("AI unavailable"), { busy: r.status === 429 });
   return r.json();
 }
+const AI_BUSY = "Too many AI requests came from your network in the last hour. Please try again later.";
 async function busy(button, text, fn) {
   const old = button.textContent; button.disabled = true; button.textContent = text;
   try { return await fn(); } finally { button.disabled = false; button.textContent = old; }
@@ -60,9 +62,8 @@ function toast(text, undo) {
 async function copy(text, done) { try { await navigator.clipboard.writeText(text); toast(done); } catch { toast("Copying is blocked here. Select the text and copy it."); } }
 
 /* ---------- matching ---------- */
-let roles = [], pitches = [], fresh = new Set(), shown = 20, picks = {}, loaded = false;
+let roles = [], pitches = [], fresh = new Set(), shown = 20, loaded = false;
 const placeOf = r => [r.city, r.n].filter((v, i, a) => v && a.indexOf(v) === i).join(", ");
-const words = s => (s || "").toLowerCase().split(/[,;\n]+/).map(w => w.trim()).filter(w => w.length > 1);
 function inPlace(r) {
   const w = state.me.where;
   if (!w || w === PLACES[0]) return true;
@@ -73,13 +74,10 @@ function inPlace(r) {
 }
 const found = r => { const has = `${r.t} ${r.c} ${r.city} ${r.n} ${r.f}`.toLowerCase(); return $("find-text").value.toLowerCase().split(/\s+/).every(w => has.includes(w)) && (!$("paid-only").checked || r.x?.pay?.v === "paid"); };
 const inField = r => !state.me.field || state.me.field === FIELDS[0] || r.f === state.me.field;
-function score(r) {
-  const has = `${r.t} ${(r.x?.skills || []).join(" ")}`.toLowerCase(), age = (Date.now() - new Date(r.d)) / 864e5;
-  return (picks[r.id] ? 1000 - picks[r.id].rank : 0) + words(state.me.skills).filter(w => has.includes(w)).length * 5 + (r.x?.pay?.v === "paid" ? 2 : 0) + (fresh.has(r.id) ? 2 : 0) - age / 20;
-}
+const score = r => base(r, state.me, localDay()) + (fresh.has(r.id) ? 2 : 0);
 function spread(list) { // best first, but no employer fills the page: each repeat drops down
   const n = {};
-  return list.map(r => ({ r, s: score(r) })).sort((a, b) => b.s - a.s).map(o => { const k = n[o.r.c] = (n[o.r.c] || 0) + 1; return { r: o.r, s: o.s - (k > 1 && !picks[o.r.id] ? (k - 1) * 4 : 0) }; }).sort((a, b) => b.s - a.s).map(o => o.r);
+  return list.map(r => ({ r, s: score(r) })).sort((a, b) => b.s - a.s).map(o => { const k = n[o.r.c] = (n[o.r.c] || 0) + 1; return { r: o.r, s: o.s - (k - 1) * 4 }; }).sort((a, b) => b.s - a.s).map(o => o.r);
 }
 function groups() {
   const g = { open: [], ask: [], no: [], pitch: spread(pitches.filter(r => inPlace(r) && inField(r) && found(r))) };
@@ -88,36 +86,96 @@ function groups() {
   return g;
 }
 const day = d => new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const say = w => `<p class="say"><b>${esc(w.t)}.</b>${w.q ? ` <q>${esc(w.q)}</q>` : ""}</p>`;
+const short = d => new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const say = w => `<p><b>${esc(w.t)}.</b>${w.q ? ` <q>${esc(w.q)}</q>` : ""}</p>`;
 const payOf = r => r.x?.pay?.amt || { paid: "Paid", unpaid: "Unpaid", commission: "Commission only" }[r.x?.pay?.v] || "";
-const factRow = r => `<p class="facts small"><span><b>Pay:</b> ${esc(payOf(r) || "Post doesn't say")}</span><span><b>Length:</b> ${esc(r.x?.duration?.v || "Post doesn't say")}</span><span><b>Posted:</b> ${day(r.d)}</span>${r.e ? `<span><b>Apply by:</b> ${day(r.e)}</span>` : ""}${/^unstop/.test(r.s) ? "<span>Listed on Unstop</span>" : ""}</p>`;
-
-function card(r) {
-  const kept = state.tracked.some(t => t.id === r.id), f = !r.pitch && fit(r, state.me);
-  return `<li><div><h3>${esc(r.t)}${fresh.has(r.id) ? `<span class="new">New</span>` : ""}</h3><p>${esc(r.c)}, ${esc(placeOf(r))}${r.r ? ", remote" : ""}</p>
-  ${r.pitch ? say({ t: "Beginners welcome", q: r.q }) : factRow(r) + say(f.why[0]) + (f.v === "ask" && f.why[1] ? say(f.why[1]) : "")}
-  ${picks[r.id] ? `<p class="why">${esc(picks[r.id].why)}</p>` : ""}</div>
-  <div class="acts"><button class="${f.v === "no" ? "" : "go"}" data-role="${esc(r.id)}">${r.pitch ? "Write a pitch" : f.v === "no" ? "See details" : "Help me apply"}</button><button data-save="${esc(r.id)}" ${kept ? "disabled" : ""}>${kept ? "Saved" : "Save"}</button></div></li>`;
+const payRow = r => { const p = payOf(r), l = r.x?.duration?.v; return p || l ? `<p><span class="pay">${esc(p || "Pay not given")}</span> · ${esc(l || "Length not given")}</p>` : `<p class="soft">Pay and length not given</p>`; };
+function dateRow(r, full) {
+  const n = r.e ? daysTo(r.e, localDay()) : 99, by = !r.e ? "" : n > 3 ? `Apply by ${short(r.e)}` : `<span class="soon">${n < 1 ? "Closes today" : n === 1 ? "Closes tomorrow" : `Closes in ${n} days`}</span>`;
+  return `<p class="soft small">${[by, full || !r.e ? `Posted ${short(r.d)}` : "", /^unstop/.test(r.s) ? "Listed on Unstop" : full ? "From the employer's careers page" : ""].filter(Boolean).join(" · ")}</p>`;
 }
-const programme = p => `<li><div><h3>${esc(p.name)}</h3><p>${esc(p.place)}</p><p class="say"><b>Pay:</b> ${esc(p.pay)}</p><p class="say"><b>Who:</b> ${esc(p.who)}</p><p class="say"><b>When:</b> ${esc(p.when)}</p></div><div class="acts"><a class="btn go" href="${link(p.url)}" target="_blank" rel="noopener">Official page</a></div></li>`;
+const chip = v => `<span class="chip ${v === "open" ? "" : v}">${LABEL[v]}</span>`;
+
+function card(r, pick) { // pick: { why } when this card is one of the AI picks
+  const kept = state.tracked.some(t => t.id === r.id), f = !r.pitch && fit(r, state.me), isNew = fresh.has(r.id) ? `<span class="chip new">New</span>` : "";
+  const line = r.pitch ? { t: "Beginners welcome", q: r.q } : f.why[0];
+  return `<li>${pick || isNew ? `<p class="chips">${pick ? chip(f.v) : ""}${isNew}</p>` : ""}<h3>${esc(r.t)}</h3><p class="soft">${esc(r.c)} · ${esc(placeOf(r))}${r.r ? " · Remote" : ""}</p>
+  ${r.pitch ? "" : payRow(r) + dateRow(r)}
+  ${pick?.why ? `<p class="why"><b>Why AI picked this:</b> ${esc(pick.why)}</p>${f.v === "open" ? "" : say({ t: line.t })}` : `<div class="clip">${say(line)}</div>`}
+  <div class="acts"><button class="${pick ? "go" : ""}" data-role="${esc(r.id)}">${r.pitch ? "Write a message" : f.v === "no" ? "See why" : "See details and apply"}</button><button data-save="${esc(r.id)}" ${kept ? "disabled" : ""}>${kept ? "Saved" : "Save"}</button></div></li>`;
+}
+const programme = p => `<li><h3>${esc(p.name)}</h3><p class="soft">${esc(p.place)}</p><p><b>Pay:</b> ${esc(p.pay)}</p><p><b>Who:</b> ${esc(p.who)}</p><p><b>When:</b> ${esc(p.when)}</p><div class="acts"><a class="btn" href="${link(p.url)}" target="_blank" rel="noopener">Open official page</a></div></li>`;
 function draw() {
   if (!loaded) return;
   const g = groups(), open = PROGRAMMES.filter(p => !p.to || p.to >= localDay());
-  const names = { open: LABEL.open, ask: LABEL.ask, no: LABEL.no, paid: "Paid programmes", pitch: "Cold pitch" };
   $("t-pitch").hidden = !g.pitch.length; if (state.tab === "pitch" && !g.pitch.length) state.tab = "open";
-  for (const t of TABS) { $("t-" + t).textContent = `${names[t]} (${t === "paid" ? open.length : g[t].length})`; $("t-" + t).setAttribute("aria-selected", state.tab === t); }
+  for (const t of ["open", "ask", "no"]) { $("t-" + t).textContent = `${LABEL[t]} ${g[t].length}`; $("t-" + t).setAttribute("aria-selected", state.tab === t); }
+  $("t-paid").textContent = `Paid programmes (${open.length})`; $("t-pitch").textContent = `Ask for an internship (${g.pitch.length})`;
+  for (const t of ["paid", "pitch"]) $("t-" + t).setAttribute("aria-pressed", state.tab === t);
   const n = g.open.length + g.ask.length + g.no.length;
-  $("count").textContent = n ? `We read ${n} live internship post${n === 1 ? "" : "s"} for this search. ${g.open.length} open to you, ${g.ask.length} to ask about, ${g.no.length} to skip.` : "No live internship posts match this field and place today.";
-  $("explain").textContent = EXPLAIN[state.tab];
+  $("lead").textContent = `We read ${roles.length.toLocaleString("en-IN")} live posts from employers' career pages and Unstop, updated daily. Free, no account.`;
+  $("count").textContent = n ? `${n.toLocaleString("en-IN")} ${n === 1 ? "internship matches" : "internships match"} your search` : "No internships match your search today";
+  $("explain").textContent = EXPLAIN[state.tab]; $("last").hidden = !savedPicks().length;
   const list = state.tab === "paid" ? open : g[state.tab], other = ["open", "ask"].find(t => t !== state.tab && g[t].length);
-  $("results").innerHTML = list.slice(0, shown).map(state.tab === "paid" ? programme : card).join("") || `<li><div><h3>Nothing here for this search</h3><p>${other ? `Look in “${LABEL[other]}”, which has ${g[other].length}, or try` : "Try"} another field or place.</p></div></li>`;
+  $("results").innerHTML = list.slice(0, shown).map(r => state.tab === "paid" ? programme(r) : card(r)).join("") || `<li><h3>Nothing here for this search</h3><p>${other ? `Look in “${LABEL[other]}”, which has ${g[other].length}, or try` : "Try"} another field or place.</p></li>`;
   $("more").hidden = list.length <= shown;
 }
+
+/* ---------- AI picks: only the picks, five at a time ---------- */
+let picking = false;
+const about = () => ({ ...state.me, about: (state.me.about || "").slice(0, 3500) });
+const profileKey = () => JSON.stringify(INPUTS.filter(k => k !== "name").map(k => state.me[k] || ""));
+const savedPicks = () => (state.picks?.list || []).map(p => ({ ...p, r: roles.find(r => r.id === p.id) })).filter(p => p.r);
+const pool = () => roles.filter(r => inPlace(r) && inField(r) && found(r));
+function left() { const skip = new Set([...(state.picks?.list || []).map(p => p.id), ...state.tracked.map(t => t.id)]); return max => candidates(pool(), state.me, { skip, today: localDay(), max }); }
+async function pickFive(more) {
+  if (picking) return;
+  if (!more) { state.picks = null; }
+  const options = left()(25), want = Math.min(5, options.length), key = profileKey();
+  if (!want) { save(); drawPicks(); return; }
+  $("toast").hidden = true; picking = true; if (location.hash !== "#picks") location.hash = "picks"; drawPicks({ loading: options.length, more });
+  let got = [], error = "";
+  try {
+    const res = await ai("picks", { student: { ...about(), name: "" }, options: options.map((r, i) => { const f = fit(r, state.me); return { id: "o" + i, text: [r.t.slice(0, 90), r.c.slice(0, 40), placeOf(r), LABEL[f.v], f.why.map(w => w.t).slice(0, 2).join(", "), (r.x?.skills || []).slice(0, 6).join(", "), payOf(r) || "pay not given", r.e || "no last date"].join(" | ") }; }) });
+    for (const p of res.picks || []) { const r = options[pickNumber(p?.id)]; if (r && typeof p.why === "string" && !got.some(g => g.id === r.id)) got.push({ id: r.id, why: p.why.trim() }); }
+    got = got.slice(0, want); if (!got.length) throw new Error("no picks");
+  } catch (e) { error = e.busy ? AI_BUSY : "AI is not working right now."; }
+  picking = false;
+  if (error && more) return drawPicks({ error: `${error} Your earlier picks are still here.` });
+  // The AI sometimes returns fewer than asked. Our own best matches fill the gap, without an AI reason.
+  for (const r of options) if (got.length < want && !got.some(g => g.id === r.id)) got.push({ id: r.id });
+  const set = (state.picks?.sets || 0) + 1;
+  state.picks = { key, sets: set, list: [...(state.picks?.list || []), ...got.map(p => ({ ...p, set }))] };
+  save(); draw(); drawPicks({ error, focus: more && set });
+}
+function drawPicks({ loading, more, error, focus } = {}) {
+  if (!loaded) return;
+  const all = savedPicks(), n = all.length, next = Math.min(5, left()(5).length), stale = state.picks && state.picks.key !== profileKey(), ai = all.some(p => p.why), me = state.me;
+  const thin = !(me.skills || me.course || me.about), set = k => all.filter(p => p.set === k), ghosts = `<ul class="list" aria-hidden="true">${`<li class="ghost"></li>`.repeat(5)}</ul>`;
+  const sets = [...new Set(all.map(p => p.set))], total = pool().length;
+  $("v-picks").innerHTML = `<div><button class="link" data-go="find">← All internships</button></div>
+  <h2 tabindex="-1" id="ph">${loading && !more ? "Finding your 5 best matches" : !n ? "No matches to pick from today" : ai ? `Your ${n} AI ${n === 1 ? "pick" : "picks"}` : `${n} ${n === 1 ? "match" : "matches"} from our own rules`}</h2>
+  <p class="soft" role="status">${loading ? `Comparing your details with ${loading} posts…` : !n ? "Try another field or place." : ai ? "Chosen from the posts that fit your answers. Read each post before you apply." : "These fit your answers, but AI has not checked them."}</p>
+  ${error ? `<div class="panel bar"><p>${esc(error)}</p><button data-pick="${ai ? "more" : "new"}">Try AI again</button></div>` : ""}
+  ${stale && !loading ? `<div class="panel bar"><p>You changed your details after these picks.</p><button class="sun" data-pick="new">Pick again</button></div>` : ""}
+  ${loading && !more ? ghosts : sets.map((k, i) => `${i ? `<h3 tabindex="-1" id="set-${k}">${set(k).length} more</h3>` : ""}<ul class="list">${set(k).map(p => card(p.r, p)).join("")}</ul>`).join("")}
+  ${loading && more ? ghosts : ""}
+  ${n && thin && !loading ? `<div class="panel bar"><p>AI only knows your level, field and place. Add your skills or resume for better picks.</p><button data-go="details">Add skills or resume</button></div>` : ""}
+  ${loading ? "" : `<div class="next">${n && next && !stale ? `<button class="big" data-pick="more">Get ${next} more</button>` : n && !next ? `<p class="soft">That's everything that fits you well today. New posts arrive daily.</p>` : ""}
+  <button class="link" data-go="find">See all ${total.toLocaleString("en-IN")} internships</button><button class="link" data-go="change">Change my details</button></div>`}`;
+  if (focus) $("set-" + focus)?.focus({ preventScroll: true }), $("set-" + focus)?.scrollIntoView({ block: "start" });
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"), { pick, go } = b?.dataset || {};
+  if (pick) pickFive(pick === "more");
+  if (go) { location.hash = "find"; route(); if (go === "details") { $("more-me").open = true; $("skills").focus(); } if (go === "find") $("count").scrollIntoView({ block: "start" }); }
+});
 const find = id => roles.find(r => r.id === id) || pitches.find(r => r.id === id) || state.tracked.find(t => t.id === id)?.o;
 
 /* ---------- one role: facts, message, sample ---------- */
 const shareUrl = r => claudeAI ? r.u : `${location.origin}${location.pathname}#role-${r.id}`;
-const shareText = r => `${r.t} at ${r.c}, ${placeOf(r)}. ${payOf(r) ? payOf(r) + ". " : ""}${r.x?.duration ? r.x.duration.v + ". " : ""}Check if you can apply: ${shareUrl(r)}`;
+const shareText = r => r.pitch ? `${r.c}, ${placeOf(r)}, has a job open to beginners. No internship is advertised, but you can ask: ${shareUrl(r)}`
+  : [`*${r.t}* at ${r.c}, ${placeOf(r)}`, [payOf(r), r.x?.duration?.v].filter(Boolean).join(" · "), r.e && `Apply by ${short(r.e)}`, `See if you can apply: ${shareUrl(r)}`].filter(Boolean).join("\n");
 function plainKit(r, proof) {
   const me = state.me, x = r.x || {};
   return { basic: true,
@@ -129,13 +187,13 @@ function plainKit(r, proof) {
 function drawRole(r, kit) {
   const f = !r.pitch && fit(r, state.me), t = state.tracked.find(t => t.id === r.id), wa = `https://wa.me/?text=${encodeURIComponent(shareText(r))}`;
   $("kt").textContent = r.t; $("ks").textContent = `${r.c}, ${placeOf(r)}`;
-  $("kb").innerHTML = `<div class="stack">${f ? `<h3>${LABEL[f.v]}</h3>${f.why.map(say).join("")}${factRow(r)}` : `<h3>Cold pitch</h3><p>No internship is advertised. You're asking if they would take an intern.</p>${r.q ? say({ t: "Beginners welcome", q: r.q }) : ""}`}
-   <div class="acts"><a class="btn" href="${link(r.u)}" target="_blank" rel="noopener">Read the full post</a><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Share on WhatsApp</a><button id="share">Copy to share</button></div></div>
+  $("kb").innerHTML = `<div class="stack">${f ? `<p class="chips">${chip(f.v)}</p>${f.why.map(say).join("")}${payRow(r)}${dateRow(r, true)}` : `<h3>Ask for an internship</h3><p>No internship is advertised. You're asking if they would take an intern.</p>${r.q ? say({ t: "Beginners welcome", q: r.q }) : ""}`}
+   <div class="acts"><a class="btn go" href="${link(r.u)}" target="_blank" rel="noopener">Read the employer's post</a><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Share on WhatsApp</a><button id="share">Copy to share</button></div><p class="soft small">Never pay a fee to apply or to get hired.</p></div>
   <div class="panel stack"><h3>Show, don't tell</h3><label>Link to something you've finished, and what it is (optional)<input id="proof" placeholder="https://… A dashboard I built with public cricket data" value="${esc(t?.proof || "")}"></label><button class="go" id="write">${kit ? "Write it again" : "Write my message with AI"}</button>${kit ? "" : `<p class="small">No sample yet? AI will suggest one you can finish in an afternoon.</p>`}</div>
-  ${kit ? `<div class="stack"><h3>Your message</h3>${kit.basic ? "<p>AI is unavailable right now, so this is a basic draft.</p>" : ""}<textarea id="msg" aria-label="Your message"></textarea><div class="acts"><button class="go" id="copy">Copy message</button>${r.pitch ? `<a class="btn" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${r.c} ${r.f} ${r.city || r.n}`)}">Find who to send it to</a>` : `<a class="btn" target="_blank" rel="noopener" href="${link(r.u)}">Open the application</a>`}<button id="done">I sent it</button></div></div>
-  <div class="stack"><h3>Make this first: ${esc(kit.project?.title)}</h3><ol>${(kit.project?.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol><p>Finish it, paste the link above, and write the message again.</p></div>
+  ${kit ? `<div class="stack"><h3>Your message</h3>${kit.basic ? "<p>AI is not working right now, so this is a basic draft.</p>" : ""}<textarea id="msg" aria-label="Your message"></textarea><div class="acts"><button class="go" id="copy">Copy message</button>${r.pitch ? `<a class="btn" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${r.c} ${r.f} ${r.city || r.n}`)}">Find who to send it to</a>` : `<a class="btn" target="_blank" rel="noopener" href="${link(r.u)}">Open the application</a>`}<button id="done">I sent it</button></div></div>
+  <details><summary>A sample to make first, your weak spot, and practice questions</summary><div class="stack"><h3>Make this first: ${esc(kit.project?.title)}</h3><ol>${(kit.project?.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol><p>Finish it, paste the link above, and write the message again.</p></div>
   <div class="stack"><h3>Your weak spot</h3><p>${esc(kit.gap)}</p></div>
-  <div class="stack"><h3>Practise these questions</h3><ul class="plain">${(kit.questions || []).map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}`;
+  <div class="stack"><h3>Practise these questions</h3><ul class="plain">${(kit.questions || []).map(s => `<li>${esc(s)}</li>`).join("")}</ul></div></details>` : ""}`;
   $("share").onclick = () => copy(shareText(r), "Copied. Send it to a friend.");
   $("write").onclick = () => write(r);
   if (!kit) return;
@@ -150,7 +208,7 @@ async function write(r) {
   let kit;
   await busy($("write"), "Writing…", async () => {
     try {
-      kit = await ai("kit", { student: state.me, company: r.c, place: placeOf(r), pitch: !!r.pitch, role: r.t, proof, facts: [r.q, ...["student", "fresher", "exp", "level", "grad", "duration", "visa"].map(k => x[k]?.q), x.skills?.length ? "Skills: " + x.skills.join(", ") : ""].filter(Boolean).join(" | ") });
+      kit = await ai("kit", { student: about(), company: r.c, place: placeOf(r), pitch: !!r.pitch, role: r.t, proof, facts: [r.q, ...["student", "fresher", "exp", "level", "grad", "duration", "visa"].map(k => x[k]?.q), x.skills?.length ? "Skills: " + x.skills.join(", ") : ""].filter(Boolean).join(" | ") });
       if (typeof kit?.message !== "string" || !Array.isArray(kit.project?.steps) || !Array.isArray(kit.questions)) throw new Error("incomplete");
     } catch { kit = plainKit(r, proof); }
   });
@@ -166,7 +224,7 @@ function track(r, status, more = {}) {
   let t = state.tracked.find(t => t.id === r.id);
   if (!t) state.tracked.unshift(t = { id: r.id, o: r });
   Object.assign(t, more, { status }); if (status === "Applied") t.follow = localDay(7);
-  save(); draw(); drawTracked();
+  save(); draw(); drawTracked(); if (location.hash === "#picks" && !picking) drawPicks();
 }
 const results = () => { const sent = state.tracked.filter(t => t.status !== "Saved"), back = sent.filter(t => REPLIED.includes(t.status)); return { sent: sent.length, back: back.length, talks: sent.filter(t => ["Interview", "Offer"].includes(t.status)).length }; };
 function drawTracked() {
@@ -194,40 +252,36 @@ document.addEventListener("change", e => { const id = e.target.dataset?.status; 
 const year = new Date().getFullYear();
 $("grad").innerHTML = `<option value="">Choose year</option>` + Array.from({ length: 8 }, (_, i) => `<option>${year - 2 + i}</option>`).join("");
 $("field").innerHTML = FIELDS.map(f => `<option>${esc(f)}</option>`).join(""); $("where").innerHTML = PLACES.map(f => `<option>${esc(f)}</option>`).join("");
-for (const id of INPUTS) { if (state.me[id]) $(id).value = state.me[id]; $(id).addEventListener("input", () => { state.me[id] = $(id).value; picks = {}; shown = 20; save(); draw(); }); }
+for (const id of INPUTS) { if (state.me[id]) $(id).value = state.me[id]; $(id).addEventListener("input", () => { state.me[id] = $(id).value; shown = 20; save(); draw(); }); }
 for (const t of TABS) $("t-" + t).onclick = () => { state.tab = t; shown = 20; save(); draw(); };
 for (const id of ["find-text", "paid-only"]) $(id).addEventListener("input", () => { shown = 20; draw(); });
 $("more").onclick = () => { shown += 20; draw(); };
 $("kx").onclick = () => $("kit").close(); $("kit").addEventListener("close", () => { run++; if (location.hash.startsWith("#role-")) history.replaceState(null, "", "#find"); });
 $("copyrate").onclick = () => { const s = results(); copy(`Darwaza results: ${s.sent} sent, ${s.back} replies, ${s.talks} interviews or offers.`, "Results copied"); };
 $("offer").oninput = () => drawFlags();
-$("profile").onsubmit = e => { e.preventDefault(); busy($("pick"), "Comparing you with today's posts…", async () => {
-  const g = groups(), options = [...g.open, ...g.ask].slice(0, 25);
-  if (!options.length) return toast("Nothing to pick from. Try another field or place.");
-  try {
-    const got = await ai("picks", { student: state.me, options: options.map((r, i) => ({ id: "o" + i, text: `${r.t} | ${r.c} | ${placeOf(r)} | ${LABEL[fit(r, state.me).v]} | ${fit(r, state.me).why.map(w => w.t).join(", ")} | ${(r.x.skills || []).join(", ")}` })) });
-    picks = {}; (got.picks || []).slice(0, 5).forEach((p, i) => { const r = options[pickNumber(p?.id)]; if (r && typeof p.why === "string" && !picks[r.id]) picks[r.id] = { why: p.why, rank: i }; });
-    const n = Object.keys(picks); if (!n.length) throw new Error("no picks");
-    const a = n.filter(id => g.open.some(r => r.id === id)).length; state.tab = a ? "open" : "ask";
-    toast(`Your picks are at the top. Open to you: ${a}. Ask first: ${n.length - a}.`);
-  } catch { toast("AI is unavailable right now. These are sorted by your answers and skills."); }
-  draw(); $("t-open").scrollIntoView({ block: "start" });
-}); };
+$("profile").onsubmit = e => { e.preventDefault(); if (!loaded) return;
+  if (inputsEmpty()) { $("field").focus(); return toast("Choose a field first, so AI knows what to look for."); }
+  pickFive(false); };
+const inputsEmpty = () => (!state.me.field || state.me.field === FIELDS[0]) && !["skills", "course", "about"].some(k => (state.me[k] || "").trim());
+$("last").onclick = () => { location.hash = "picks"; };
+$("tell").href = `https://wa.me/?text=${encodeURIComponent(`Darwaza shows internships in India and the Gulf, and which ones you can apply for. It reads employers' posts and shows the line that matters. Free, no account needed: ${location.origin}${location.pathname}`)}`; $("tell").hidden = !!claudeAI;
 $("fill").onclick = () => { const resume = $("about").value.trim(); if (resume.length < 40) return toast("Paste your resume text first"); busy($("fill"), "Reading your resume…", async () => {
-  try { const r = await ai("resume", { resume }), keys = ["name", "course", "skills", "about"], before = { ...state.me };
+  try { const r = await ai("resume", { resume: resume.slice(0, 8000) }), keys = ["name", "course", "skills", "about"], before = { ...state.me };
     const put = m => { for (const k of keys) $(k).value = state.me[k] = m[k] || ""; save(); draw(); };
     put(Object.fromEntries(keys.map(k => [k, typeof r[k] === "string" && r[k] ? r[k] : before[k]]))); toast("Details filled in. Please check them.", () => put(before));
-  } catch { toast("AI is unavailable right now. You can type your details instead."); } }); };
+  } catch (e) { toast(e.busy ? AI_BUSY : "AI is not working right now. You can type your details instead."); } }); };
 $("check").onclick = () => { const offer = $("offer").value.trim(); if (!offer) return toast("Paste an offer first"); busy($("check"), "Checking…", async () => {
-  try { const r = await ai("scam", { offer }); if ($("offer").value.trim() !== offer) return;
+  try { const r = await ai("scam", { offer: offer.slice(0, 5000) }); if ($("offer").value.trim() !== offer) return;
     const f = flags(offer), v = ["Likely scam", "Be careful", "No obvious red flags"].includes(r.verdict) ? r.verdict : "Be careful";
     drawFlags(`<h3>${f.length && v === "No obvious red flags" ? "Be careful" : v}</h3>${listOf(Array.isArray(r.reasons) ? r.reasons : [])}<p><b>Ask them:</b> ${esc(r.reply)}</p>${f.length ? "<p><b>Also spotted by our rules:</b></p>" : ""}`);
-  } catch { drawFlags(); toast("AI is unavailable right now, so only the basic check ran."); } }); };
+  } catch (e) { drawFlags(); toast(e.busy ? AI_BUSY : "AI is not working right now, so only the basic check ran."); } }); };
 function route() {
-  const h = location.hash.slice(1), v = ["my-applications", "scam-check"].includes(h) ? h : "find";
-  for (const s of ["find", "my-applications", "scam-check"]) { $("v-" + s).hidden = s !== v; const a = document.querySelector(`nav a[href="#${s}"]`); s === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); }
+  let h = location.hash.slice(1); if (h === "picks" && loaded && !picking && !savedPicks().length) { history.replaceState(null, "", "#find"); h = "find"; }
+  const v = ["my-applications", "scam-check", "picks"].includes(h) ? h : "find";
+  for (const s of ["find", "my-applications", "scam-check", "picks"]) { $("v-" + s).hidden = s !== v; const a = document.querySelector(`nav a[href="#${s}"]`); if (a) (v === "picks" ? s === "find" : s === v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); }
   if (h.startsWith("role-")) { if (!loaded) return; const r = find(h.slice(5)); r ? openRole(r) : toast("That internship is no longer listed. Here are today's."); }
   else scrollTo(0, 0);
+  if (v === "picks" && !picking) drawPicks();
 }
 addEventListener("hashchange", route); route(); drawTracked();
 addEventListener("claude:export", e => { const g = groups(); e.detail.setRows("#results", ["open", "ask", "no"].flatMap(k => g[k].map(r => ({ Verdict: LABEL[k], Role: r.t, Company: r.c, Place: placeOf(r), Why: fit(r, state.me).why.map(w => w.t).join("; "), Link: r.u })))); });
@@ -237,4 +291,4 @@ try {
   const d = await res.json(); roles = d.internships.filter(r => !r.e || r.e >= localDay()); pitches = d.pitches.map(r => ({ ...r, pitch: true })); loaded = true;
   if (state.seen) { const was = new Set(state.seen); fresh = new Set(roles.filter(r => !was.has(r.id)).map(r => r.id)); if (fresh.size) toast(`${fresh.size} new internship${fresh.size === 1 ? "" : "s"} since your last visit`); }
   state.seen = roles.map(r => r.id); save(); $("door").classList.add("open"); draw(); drawTracked(); route();
-} catch (e) { console.error(e); $("count").textContent = "Today's internships didn't load. Please refresh the page."; }
+} catch (e) { console.error(e); $("lead").textContent = "Today's internships didn't load. Please refresh the page."; }

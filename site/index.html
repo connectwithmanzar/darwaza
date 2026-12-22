@@ -1,70 +1,78 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Darwaza internships</title>
-<meta name="claude:search" content="An internship checker for college students looking in India and the Gulf. It reads employers' posts and sorts internships into open to you, ask first and not for you, quoting the employer. AI picks matches and writes messages. It also lists paid programmes, checks offers for scam signs and tracks replies. Bright pink page with a teal double door. Also called a job board, internship portal or career assistant.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="An internship checker for college students looking in India and the Gulf. It reads employers' posts and sorts internships into open to you, ask first and not for you, quoting the employer. AI writes messages. It also lists paid programmes, checks offers for scam signs and tracks replies. Shows five AI picks at a time with a way to get five more. Pale page with white cards, teal buttons, a marigold AI button and a teal double door. Also called a job board, internship portal or career assistant.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1a2423" media="(prefers-color-scheme: dark)">
 <meta name="description" content="See which internships in India and the Gulf you can actually get, with proof from the employer's post. Free for students.">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Hind:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0f17);--ink:light-dark(#2b1020,#fbeef3);--soft:light-dark(#6d4a5c,#cfaebd);--line:light-dark(#ecd3de,#4a2a3a);--wall:light-dark(#d62866,#8a1740);--teal:light-dark(#0b6464,#2aa39d);--tealink:light-dark(#fff,#06201f);--sun:#ffd23f;--tint:light-dark(#fdeef4,#2c1722)}
+:root{color-scheme:light dark;--page:light-dark(#f3f7f6,#111817);--card:light-dark(#fff,#1a2423);--ink:light-dark(#14211f,#e6eeec);--soft:light-dark(#50625f,#a3b5b1);--line:light-dark(#d5e0dd,#2e3c3a);--edge:light-dark(#788a86,#6f827e);--teal:light-dark(#0b665f,#7ccbc0);--tealink:light-dark(#fff,#0b2421);--sun:light-dark(#ffc857,#e9b94f);--sunink:#2a1e00;--ok:light-dark(#17663a,#93d3a8);--okbg:light-dark(#e3f3e8,#1b3325);--ask:light-dark(#7a4a00,#ebc27a);--askbg:light-dark(#fff0cf,#382b14);--no:light-dark(#a32b2b,#f0a29b);--nobg:light-dark(#fbe7e5,#3d2221);--side:max(16px,calc((100vw - 1120px)/2))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Hind,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,.logo{font-family:"Baloo 2",Hind,sans-serif;font-weight:700;line-height:1.08;margin:0}
-h1{font-size:clamp(34px,5vw,52px);text-wrap:balance}h2{font-size:32px}h3{font-size:21px;line-height:1.2}
-p{margin:0}a{color:inherit}
-.band{padding:clamp(24px,4vw,52px) max(16px,calc((100vw - 1180px)/2))}
-header{background:var(--wall);color:#fff;padding:10px max(16px,calc((100vw - 1180px)/2));display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center}
-.logo{font-size:28px;margin-right:auto;text-decoration:none}
-nav{display:flex;flex-wrap:wrap}nav a{padding:10px 12px;min-height:44px;text-decoration:none;border-bottom:3px solid transparent}nav a[aria-current]{border-color:var(--sun);font-weight:600}
-.hero{background:var(--wall);color:#fff;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 48px;padding-bottom:0;align-items:end}
-.hero>div{padding-bottom:36px;display:grid;gap:18px}.hero svg{width:100%;display:block;max-height:560px}
-.leaf{transition:transform .9s ease}.l{transform-origin:112px 0}.r{transform-origin:388px 0}.open .l{transform:scaleX(.42)}.open .r{transform:scaleX(.42)}
-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wide{grid-column:1/-1}
-label{display:grid;gap:4px;font-weight:500;font-size:16px}
-input,select,textarea,button,.btn{font:inherit;font-size:16px;border-radius:8px;min-height:44px}
-input,select,textarea{width:100%;padding:9px 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}textarea{resize:vertical}
-.check{display:flex;gap:10px;align-items:center;min-height:44px}.check input{width:20px;min-height:20px;height:20px;accent-color:var(--teal)}
-button,.btn{border:1px solid var(--teal);background:none;color:var(--ink);padding:9px 16px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-.go{background:var(--teal);color:var(--tealink)}.sun{background:var(--sun);border-color:var(--sun);color:#2b1020}button:disabled{opacity:.6;cursor:wait}
-:focus-visible{outline:3px solid var(--sun);outline-offset:2px}main :focus-visible,dialog :focus-visible{outline-color:var(--teal)}.hero :focus-visible{outline-color:var(--sun)}
-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;text-decoration:underline;text-underline-offset:4px}
-.grow{flex:1 1 240px}.tick{display:flex;align-items:center;gap:8px;min-height:44px}.tick input{width:22px;height:22px;min-height:0;margin:0}
-#search{align-items:end}
-.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:8px}
-[role=tablist]{display:flex;flex-wrap:wrap;gap:8px}[role=tab][aria-selected=true]{background:var(--teal);color:var(--tealink)}
-.soft{color:var(--soft)}.small{font-size:15px}
-.list{list-style:none;margin:0;padding:0}.list>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;padding:20px 0;border-bottom:1px solid var(--line);align-items:center}
-.acts{display:flex;flex-wrap:wrap;gap:8px}.facts{display:flex;flex-wrap:wrap;gap:2px 20px;margin-top:4px}.facts b{font-weight:600}.say{margin-top:8px}.say q{color:var(--soft)}.new{background:var(--teal);color:var(--tealink);border-radius:5px;padding:1px 8px;font:600 15px/1.5 Hind,sans-serif;margin-left:6px}.why{background:var(--sun);color:#2b1020;padding:6px 12px;border-radius:6px;margin-top:8px;width:fit-content}
-.tag{color:light-dark(#a3124a,#ff9dbd);font-weight:600}
-#more{margin:20px auto 0;display:flex}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}.stack{display:grid;gap:14px;align-content:start}
-.panel{background:var(--tint);padding:20px;border-radius:12px}
-ul.plain,ol{margin:0;padding-left:22px}li+li{margin-top:4px}
-dialog{border:0;border-radius:14px;padding:0;width:min(760px,calc(100vw - 24px));max-height:92vh;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#2b1020b3}
-.dh{background:var(--wall);color:#fff;padding:18px 20px;display:flex;gap:16px;justify-content:space-between;align-items:start}.dh button{color:#fff;border-color:#fff}
-.db{padding:20px;display:grid;gap:20px}.db textarea{min-height:230px}
-#toast{position:fixed;inset:auto 16px 16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;display:flex;gap:14px;align-items:center;z-index:9}#toast button{color:inherit;border-color:currentColor}
-footer{background:var(--wall);color:#fff}[hidden]{display:none!important}
-@media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}.hero svg{max-height:230px}.list>li{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:420px){form{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.leaf{transition:none}}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 Hind,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.logo{font-family:"Baloo 2",Hind,sans-serif;font-weight:700;line-height:1.15;margin:0}
+h1{font-size:clamp(27px,4.4vw,46px);text-wrap:balance}h2{font-size:26px}h3{font-size:19px;line-height:1.25}
+p{margin:0}a{color:inherit}[hidden]{display:none!important}
+.band{padding:24px var(--side)}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:4px var(--side);display:flex;gap:20px;align-items:center;min-height:56px}
+.logo{font-size:24px;margin-right:auto;text-decoration:none;display:flex;gap:8px;align-items:center;min-height:44px}.logo svg{width:24px;height:30px}
+nav{display:flex;gap:4px}nav a{padding:0 14px;min-height:44px;display:flex;gap:8px;align-items:center;text-decoration:none;border-radius:10px;color:var(--soft)}nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}nav a[aria-current]{color:var(--teal);font-weight:600}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:0 64px;align-items:center;padding-bottom:8px}.hero>div{display:grid;gap:14px}.hero>svg{width:100%;display:block}
+.leaf{transition:transform .9s ease}.l{transform-origin:112px 0}.r{transform-origin:388px 0}.open .l,.open .r{transform:scaleX(.42)}
+form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:4px}.wide{grid-column:1/-1}
+label{display:grid;gap:4px;font-weight:500;font-size:15px}
+input,select,textarea,button,.btn{font:inherit;font-size:16px;border-radius:10px;min-height:48px}
+input,select,textarea{width:100%;padding:9px 12px;border:1px solid var(--edge);background:var(--card);color:var(--ink)}textarea{resize:vertical}::placeholder{color:var(--soft);opacity:1}
+select{appearance:none;padding-right:30px;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(-45deg,transparent 50%,var(--soft) 50%);background-size:6px 6px;background-position:calc(100% - 18px) 55%,calc(100% - 12px) 55%;background-repeat:no-repeat}
+button,.btn{border:1px solid var(--teal);background:none;color:var(--teal);padding:8px 16px;min-height:44px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;text-decoration:none}
+.go{background:var(--teal);color:var(--tealink)}.sun{background:var(--sun);border-color:var(--sun);color:var(--sunink)}.big{min-height:52px;font-size:17px}button:disabled{opacity:.6;cursor:default}
+.link{border:0;padding:0;text-decoration:underline;text-underline-offset:4px;justify-content:start}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--teal);text-decoration:underline;text-underline-offset:4px}
+#search{display:flex;gap:12px;align-items:center;margin-top:12px}#search input[type=search]{flex:1}.tick{display:flex;align-items:center;gap:8px;min-height:44px;flex:none}.tick input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--teal)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
+[role=tablist]{display:grid;grid-template-columns:1.12fr 1fr 1.05fr;border:1px solid var(--edge);border-radius:10px;overflow:hidden;background:var(--card);max-width:560px;margin-top:10px}
+[role=tab]{border:0;border-radius:0;padding:0 2px;font-size:clamp(13px,3.7vw,16px);white-space:nowrap;color:var(--ink)}[role=tab]+[role=tab]{border-left:1px solid var(--line)}[role=tab][aria-selected=true]{background:var(--teal);color:var(--tealink)}[role=tab]:focus-visible{outline-offset:-4px}
+.also{display:flex;flex-wrap:wrap;gap:0 16px;margin-top:4px}.also button{font-size:15px}.also [aria-pressed=true]{text-decoration-thickness:3px;color:var(--ink)}
+.tag{color:var(--ask);font-weight:600}.soft{color:var(--soft)}.small{font-size:15px}
+.list{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:12px}.list>li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.list .acts{margin-top:auto;padding-top:8px}.list .acts>:first-child{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font-size:14px;line-height:1.3;font-weight:600;padding:3px 9px;border-radius:7px;color:var(--ok);background:var(--okbg)}.chip.ask{color:var(--ask);background:var(--askbg)}.chip.no{color:var(--no);background:var(--nobg)}.chip.new{color:var(--teal);background:none;border:1px solid var(--teal)}
+.pay{font-weight:600}.soon{color:var(--ask);font-weight:600}.clip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}q{color:var(--soft)}
+.why{border-left:3px solid var(--sun);padding-left:10px;margin:4px 0}
+#count{font-size:clamp(20px,3vw,26px)}#more{margin:20px auto 0;display:flex}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}.stack{display:grid;gap:12px;align-content:start}
+.panel{background:var(--card);border:1px solid var(--line);padding:16px;border-radius:14px}
+#v-picks{display:grid;gap:14px}#v-picks h2+p{margin-top:-8px}#v-picks .list{margin-top:0}.ghost{height:190px;background:linear-gradient(90deg,var(--card) 30%,var(--line) 50%,var(--card) 70%) 0/300% 100%!important;animation:g 1.6s linear infinite}@keyframes g{from{background-position:100% 0}to{background-position:-50% 0}}
+.next{display:grid;gap:8px;justify-items:center}.next .big{width:min(100%,420px)}
+ul.plain,ol{margin:0;padding-left:22px}ul.plain li+li,ol li+li{margin-top:4px}
+dialog{border:1px solid var(--line);border-radius:16px;padding:0;width:min(720px,calc(100vw - 20px));max-height:92dvh;background:var(--page);color:var(--ink)}dialog::backdrop{background:#0b1413b3}
+.dh{background:var(--card);border-bottom:1px solid var(--line);padding:14px 16px;display:flex;gap:16px;justify-content:space-between;align-items:start;position:sticky;top:0;z-index:1}
+.db{padding:16px;display:grid;gap:18px}.db textarea{min-height:230px}
+#toast{position:fixed;inset:auto 16px 16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--page);padding:10px 16px;border-radius:10px;display:flex;gap:14px;align-items:center;z-index:9}#toast button{color:inherit;border-color:currentColor}
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px;display:grid;gap:12px;justify-items:start;margin-top:24px}
+@media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}.hero>svg{display:none}.two{gap:24px}form{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.band{padding-top:16px}
+nav{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}nav a{flex-direction:column;justify-content:center;gap:1px;font-size:13px;line-height:1.2;min-height:58px;padding:0}
+body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}#toast{bottom:calc(72px + env(safe-area-inset-bottom))}}
+@media(max-width:330px){form{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.leaf{transition:none}.ghost{animation:none}}
 </style></head><body>
-<header><a class="logo" href="#find">Darwaza</a><nav aria-label="Main"><a href="#find">Find</a><a href="#my-applications">My applications</a><a href="#scam-check">Scam check</a></nav></header>
+<header><a class="logo" href="#find"><svg viewBox="0 0 24 30" aria-hidden="true"><path d="M1 30V13Q1 4 12 0Q23 4 23 13V30Z" fill="#0b665f"/><path d="M5 30V14Q5 8 12 5Q19 8 19 14V30Z" fill="#ffc857"/><path d="M5 30V14Q5 11 7.500 8.500V30ZM19 30V14Q19 11 16.500 8.500V30Z" fill="#3fa79c"/></svg>Darwaza</a><nav aria-label="Main"><a href="#find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13ZM20 20l-4.800-4.800"/></svg>Find</a><a href="#my-applications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H6v15h12V5h-3M9 3.500h6v3H9zM9 13l2 2 4-4"/></svg>Applications</a><a href="#scam-check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 8.500v4M12 15.800v.100"/></svg>Scam check</a></nav></header>
 <main>
 <section id="v-find">
  <div class="band hero">
   <div>
-   <h1>Know which internships you can actually get</h1>
-   <p id="count">Reading today's internships…</p>
+   <h1>See which internships you can apply for</h1>
+   <p id="lead" class="soft">Reading today's internships…</p>
    <form id="profile">
-    <label>You are<select id="level"><option value="ug">A bachelor's student</option><option value="pg">A master's student</option><option value="phd">A PhD student</option><option value="grad">A recent graduate</option></select></label>
+    <label>You are<select id="level"><option value="ug">Bachelor's student</option><option value="pg">Master's student</option><option value="phd">PhD student</option><option value="grad">Recent graduate</option></select></label>
     <label>Graduating in<select id="grad"></select></label>
-    <label>Work experience<select id="exp"><option value="0">None yet</option><option value="3">About 3 months</option><option value="6">About 6 months</option><option value="12">A year or more</option></select></label>
-    <label>You live in<select id="home"><option value="india">India</option><option value="gulf">The Gulf, as a resident</option><option value="national">The Gulf, as a citizen</option></select></label>
+    <label>Experience<select id="exp"><option value="0">None yet</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">1 year or more</option></select></label>
+    <label>You live in<select id="home"><option value="india">India</option><option value="gulf">Gulf (resident)</option><option value="national">Gulf (citizen)</option></select></label>
     <label>Field<select id="field"></select></label>
-    <label>Where do you want to work?<select id="where"></select></label>
-    <details class="wide" id="more-me"><summary>Add skills or paste your resume</summary>
+    <label>Work in<select id="where"></select></label>
+    <details class="wide" id="more-me"><summary>Add skills or resume for better picks</summary>
      <div class="stack">
       <label>Skills<input id="skills" placeholder="Excel, Python, Canva, Arabic" autocomplete="off"></label>
       <label>Your name<input id="name" autocomplete="name"></label>
@@ -73,7 +81,8 @@ footer{background:var(--wall);color:#fff}[hidden]{display:none!important}
       <button type="button" class="sun" id="fill">Fill my details from this resume</button>
       <p class="small">Your details stay in this browser. They go to the AI only when you press an AI button.</p>
      </div></details>
-    <button class="sun wide" id="pick">Let AI pick my best five</button>
+    <button class="sun wide big" id="pick">Show my 5 AI picks</button>
+    <button type="button" class="link wide" id="last" hidden>Go back to my last picks</button>
    </form>
   </div>
   <svg id="door" viewBox="0 0 500 520" role="img" aria-label="A teal double door in a pink wall, opening onto a sunny city"><defs><clipPath id="arch"><path d="M112 520V210Q112 175 140 165Q146 122 184 112Q202 74 250 56Q298 74 316 112Q354 122 360 165Q388 175 388 210V520Z"/></clipPath><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ffd23f"/><stop offset="1" stop-color="#ff9a5c"/></linearGradient></defs>
@@ -83,12 +92,15 @@ footer{background:var(--wall);color:#fff}[hidden]{display:none!important}
     <g class="leaf r"><path fill="#0f7a77" d="M250 40h138v480H250z"/><path fill="#095454" d="M250 40h8v480h-8zM276 190h94v90h-94zM276 298h94v90h-94zM276 406h94v90h-94z"/><path fill="#138a86" d="M284 198h86v82h-86zM284 306h86v82h-86zM284 414h86v82h-86z"/><g fill="#ffd23f"><circle cx="327" cy="239" r="10"/><circle cx="327" cy="347" r="10"/><circle cx="327" cy="455" r="10"/></g><circle cx="268" cy="345" r="9" fill="none" stroke="#ffd23f" stroke-width="5"/></g></g></svg>
  </div>
  <div class="band">
-  <div class="bar" id="search"><label class="grow">Search<input id="find-text" type="search" placeholder="Role, company or city" autocomplete="off"></label><label class="tick"><input id="paid-only" type="checkbox"> Paid only</label></div>
-  <div class="bar"><div role="tablist" aria-label="Type of opportunity"><button role="tab" id="t-open" aria-controls="results">Open to you</button><button role="tab" id="t-ask" aria-controls="results">Ask first</button><button role="tab" id="t-no" aria-controls="results">Not for you</button><button role="tab" id="t-paid" aria-controls="results">Paid programmes</button><button role="tab" id="t-pitch" aria-controls="results">Cold pitch</button></div></div>
-  <p class="soft" id="explain"></p>
-  <ul class="list" id="results" role="tabpanel" aria-live="polite"></ul><button id="more" hidden>Show more</button>
+  <h2 id="count">Internships</h2>
+  <div role="tablist" aria-label="Can you apply?"><button role="tab" id="t-open" aria-controls="results">Open to you</button><button role="tab" id="t-ask" aria-controls="results">Ask first</button><button role="tab" id="t-no" aria-controls="results">Not for you</button></div>
+  <div class="also"><button class="link" id="t-paid">Paid programmes</button><button class="link" id="t-pitch">Ask for an internship</button></div>
+  <div id="search"><input id="find-text" type="search" aria-label="Search role, company or city" placeholder="Role, company or city" autocomplete="off"><label class="tick"><input id="paid-only" type="checkbox"> Paid only</label></div>
+  <p class="soft small" id="explain" style="margin-top:10px"></p>
+  <ul class="list" id="results" aria-live="polite"></ul><button id="more" hidden>Show more</button>
  </div>
 </section>
+<section id="v-picks" class="band" hidden></section>
 <section id="v-my-applications" class="band" hidden><div class="stack"><h2>My applications</h2><p class="soft">Saved in this browser only. Follow up once, about a week after you write.</p><div class="bar"><p id="rate"></p><button id="copyrate">Copy my results</button></div><ul class="list" id="tracked"></ul></div></section>
 <section id="v-scam-check" class="band" hidden><div class="two">
  <div class="stack"><h2>Is this offer a scam?</h2><label>Paste the message, email or offer letter<textarea id="offer" rows="11" placeholder="Remove your phone number, passport number and other private details first"></textarea></label><button class="go" id="check">Check with AI</button><div id="verdict" aria-live="polite"></div></div>
@@ -96,7 +108,7 @@ footer{background:var(--wall);color:#fff}[hidden]{display:none!important}
  <div class="stack"><h3>Check or report</h3><p><b>UAE:</b> check the offer with the labour ministry at <a href="https://www.mohre.gov.ae">mohre.gov.ae</a> or 600590000.</p><p><b>India:</b> if you have paid someone, call 1930 and report it at <a href="https://cybercrime.gov.in">cybercrime.gov.in</a>.</p></div></div>
 </div></section>
 </main>
-<footer class="band"><p><b>Your privacy:</b> there are no accounts. Your details, resume and applications stay in this browser. When you press an AI button, the text you entered is sent to the AI service to write your answer, and Darwaza doesn't keep it.</p><p>Listings come from employers' public career pages and Unstop. Darwaza is not a recruiter and does not represent these companies. Always confirm visa rules, pay and eligibility with the employer. The checks read the employer's post by rule and can miss things, so read the post before you apply. AI can make mistakes too.</p></footer>
+<footer class="band"><a class="btn" id="tell" target="_blank" rel="noopener">Share Darwaza on WhatsApp</a><p><b>Your privacy:</b> there are no accounts. Your details, resume and applications stay in this browser. When you press an AI button, the text you entered is sent to the AI service to write your answer, and Darwaza doesn't keep it.</p><p>Listings come from employers' public career pages and Unstop. Darwaza is not a recruiter and does not represent these companies. Always confirm visa rules, pay and eligibility with the employer. The checks read the employer's post by rule and can miss things, so read the post before you apply. AI can make mistakes too.</p></footer>
 <dialog id="kit" aria-labelledby="kt"><div class="dh"><div><h3 id="kt"></h3><p id="ks"></p></div><button id="kx">Close</button></div><div class="db" id="kb"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="app.js"></script>
