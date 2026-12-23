@@ -21,11 +21,14 @@ export function readPost(d, today) {
     : !v.contact ? "Add a contact name." : !v.email ? "Check the contact email." : d.nofee !== true ? "Please confirm that students will never be charged." : "";
   return error ? { error } : { value: v };
 }
+const profile = (v, host, path) => { const s = one(v, 300); if (!s) return ""; const u = web(/^@?[\w-]+$/.test(s) ? host + path + s.replace("@", "") : s); return u && new RegExp(`(^|\\.)${host.replace(".", "\\.")}$`).test(new URL(u).hostname) ? u : null; };   // a username is enough; null means it is something else
+export const CV_BYTES = 1e6, CV_TEXT = 1333400;   // the free database holds up to 2 MB in one place, and a PDF grows by a third when stored as text
+export const isPdf = text => text.startsWith("JVBERi0") && text.length <= CV_TEXT;   // "%PDF-" once encoded
 export function readApplication(d) {
   const digits = one(d.phone, 25).replace(/[^\d+]/g, "").replace(/(?!^)\+/g, ""), phone = /^\d{10}$/.test(digits) ? "+91" + digits : digits;
-  const v = { name: one(d.name, 80), email: email(d.email), phone, course: one(d.course, 160), grad: one(d.grad, 4), link: one(d.link, 300) ? web(d.link) : "", note: many(d.note, 1500) };
-  const error = v.name.length < 2 ? "Add your name." : !v.email ? "Check your email address." : phone && !/^\+?\d{10,15}$/.test(phone) ? "Check your phone number, or leave it empty." : v.course.length < 3 ? "Add your college and course." : !/^20\d\d$/.test(v.grad) ? "Choose your graduation year."
-    : one(d.link, 300) && !v.link ? "Check the link to your work, or leave it empty." : v.note.length < 20 ? "Write a short message to the company." : d.agree !== true ? "Please tick the box so we can share your details with this company." : "";
+  const v = { name: one(d.name, 80), email: email(d.email), phone, city: one(d.city, 60), country: one(d.country, 60), college: one(d.college, 120), course: one(d.course, 120), grad: one(d.grad, 4), github: profile(d.github, "github.com", "/"), linkedin: profile(d.linkedin, "linkedin.com", "/in/"), link: one(d.link, 300) ? web(d.link) : "", note: many(d.note, 1500) };
+  const error = v.name.length < 2 ? "Add your name." : !v.email ? "Check your email address." : phone && !/^\+?\d{10,15}$/.test(phone) ? "Check your phone number, or leave it empty." : !v.city ? "Add your city." : !v.country ? "Add your country." : v.college.length < 2 ? "Add your college." : v.course.length < 2 ? "Add your course." : !/^20\d\d$/.test(v.grad) ? "Choose your graduation year."
+    : v.github === null ? "Check your GitHub link, or leave it empty." : v.linkedin === null ? "Check your LinkedIn link, or leave it empty." : one(d.link, 300) && !v.link ? "Check the link to your work, or leave it empty." : v.note.length < 20 ? "Write a short message to the company." : d.agree !== true ? "Please tick the box so we can share your details with this company." : "";
   return error ? { error } : { value: v };
 }
 // The public version of a post, in the same shape as every other internship. It never contains the contact's name or email.
@@ -37,4 +40,9 @@ export function warnings(p) { // shown to the person who approves the post
   if (site !== mail && !site.endsWith("." + mail) && !mail.endsWith("." + site)) out.push(`The email (${mail}) does not match the website (${site}).`);
   if (!p.stipend) out.push("This internship is unpaid."); if (/\b(commission|target|incentive)s?\b/i.test(text)) out.push("Mentions commission or targets. Ask if the stipend is fixed.");
   return out;
+}
+// The profile keeps "BCom, Delhi University" in one box; the application form asks for each on its own.
+export function splitCourse(text) {
+  const parts = one(text, 200).split(",").map(s => s.trim()).filter(Boolean), school = s => /universit|college|institut|school|academy|vidya|\b(IIT|NIT|IIM|IIIT|BITS|NIFT|NID)\b/i.test(s);
+  return { college: parts.filter(school).join(", "), course: parts.filter(p => !school(p)).join(", ") };
 }

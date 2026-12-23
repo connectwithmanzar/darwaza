@@ -1,12 +1,13 @@
 import assert from "node:assert"; import test from "node:test";
-import { fakeD1 } from "./d1_stub.mjs"; import { onRequestGet, onRequestPost } from "../functions/api/trial.js"; import { readPost, todayInIndia, web } from "../site/trial.js"; import { fit } from "../site/fit.js"; import { candidates } from "../site/match.js";
+import { fakeD1 } from "./d1_stub.mjs"; import { onRequestGet, onRequestPost } from "../functions/api/trial.js"; import { CV_TEXT, readApplication, readPost, splitCourse, todayInIndia, web } from "../site/trial.js"; import { fit } from "../site/fit.js"; import { candidates } from "../site/match.js";
 const store = new Map(); globalThis.caches = { default: { match: async k => store.get(k.url)?.clone(), put: async (k, v) => void store.set(k.url, v) } };
 const soon = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10), KEY = "test-only-key-1234";
 const JOB = { company: "Asha Foods", website: "ashafoods.example.com", title: "Marketing Intern", field: "Marketing", city: "Pune", remote: false, stipend: "8000", months: "3", openings: "2", closes: soon, work: "- Plan weekly Instagram posts\n- Write product descriptions", who: "Any bachelor's student", skills: "Canva, Writing", contact: "Ravi Test", email: "ravi@ashafoods.example.com", nofee: true };
-const ME = { name: "Test Student", email: "student@example.com", phone: "98765 43210", course: "BBA, Test College", grad: "2028", link: "", note: "I run my college club's Instagram page and would like to help.", agree: true };
+const ME = { name: "Test Student", email: "student@example.com", phone: "98765 43210", city: "Pune", country: "India", college: "Test College", course: "BBA", grad: "2028", link: "", note: "I run my college club's Instagram page and would like to help.", agree: true };
 const setup = (extra = {}) => { store.clear(); const env = { DB: fakeD1(), ADMIN_KEY: KEY, ...extra };
   const send = async (act, data = {}, { key, origin = "https://d.test", ip = "1" } = {}) => { const r = await onRequestPost({ env, request: new Request("https://d.test/api/trial", { method: "POST", headers: { Origin: origin, "CF-Connecting-IP": ip, ...(key ? { "X-Admin-Key": key } : {}) }, body: JSON.stringify({ act, data }) }) }); return { status: r.status, ...await r.json() }; };
-  return { env, send, live: async () => (await (await onRequestGet({ env })).json()).posts }; };
+  const cv = async (token, body) => { const r = await onRequestPost({ env, request: new Request("https://d.test/api/trial?cv", { method: "POST", headers: { Origin: "https://d.test", "X-Token": token, "Content-Length": String(body.length) }, body }) }); return { status: r.status, ...await r.json() }; };
+  return { env, send, cv, live: async () => (await (await onRequestGet({ env })).json()).posts }; };
 test("full journey: post, approve, apply, introduce, withdraw", async () => {
   const t = setup(); assert.equal((await t.send("post", JOB)).ok, true); assert.deepEqual(await t.live(), []);                 // hidden until approved
   assert.equal((await t.send("apply", { ...ME, post: "dw1" })).status, 404);
@@ -33,7 +34,7 @@ test("bad or hostile input", async () => {
   assert.equal(bad({}), undefined); for (const o of [{ company: "" }, { website: "javascript:alert(1)" }, { website: "nope" }, { field: "Any" }, { city: "" }, { stipend: "" }, { stipend: "-1" }, { months: "13" }, { closes: today }, { closes: "2099-01-01" }, { work: "Things" }, { email: "x" }, { nofee: "true" }]) assert.ok(bad(o), JSON.stringify(o));
   assert.equal(web("http://a.co/x"), "https://a.co/x"); assert.equal(web("https://u:p@a.co"), "");
   await t.send("post", { ...JOB, title: "'); DROP TABLE posts;--", company: "<img src=x onerror=alert(1)>" }); assert.equal((await t.send("list", {}, { key: KEY })).posts[0].title, "'); DROP TABLE posts;--");
-  await t.send("set-post", { id: 1, status: "live" }, { key: KEY }); for (const o of [{ agree: false }, { email: "a b@c" }, { phone: "12" }, { link: "javascript:x" }, { note: "hi" }, { name: "" }]) assert.equal((await t.send("apply", { ...ME, ...o, post: "dw1" })).status, 400, JSON.stringify(o));
+  await t.send("set-post", { id: 1, status: "live" }, { key: KEY }); for (const o of [{ agree: false }, { email: "a b@c" }, { phone: "12" }, { link: "javascript:x" }, { note: "hi" }, { name: "" }, { city: "" }, { country: "" }, { college: "" }, { course: "" }, { github: "https://evil.example.com/me" }, { linkedin: "https://github.com/me" }]) assert.equal((await t.send("apply", { ...ME, ...o, post: "dw1" })).status, 400, JSON.stringify(o));
   assert.equal((await t.send("post", { ...JOB, fax: "1" })).ok, true); assert.equal((await t.send("list", {}, { key: KEY })).posts.length, 1);
   assert.equal((await t.send("set-post", { id: 1, status: "x" }, { key: KEY })).status, 400);
   const u = setup(); await u.send("post", { ...JOB, email: "asha@gmail.com", stipend: "0", work: "Hit sales targets for commission\nCollect a registration fee from users" }); assert.ok((await u.send("list", {}, { key: KEY })).posts[0].warnings.length >= 4);
@@ -42,4 +43,27 @@ test("old applicants are deleted, and closed posts disappear", async () => {
   const t = setup(); await t.send("post", JOB); await t.send("set-post", { id: 1, status: "live" }, { key: KEY }); await t.send("apply", { ...ME, post: "dw1" });
   t.env.DB.raw.exec("UPDATE applicants SET created = '2020-01-01T00:00:00.000Z'"); store.clear(); await t.live(); assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) n FROM applicants").get().n, 0);
   t.env.DB.raw.exec("UPDATE posts SET closes = '2020-01-01'"); assert.deepEqual(await t.live(), []); store.clear(); await t.live(); assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) n FROM posts").get().n, 0);
+});
+const PDF = Buffer.from("%PDF-1.4 a test CV").toString("base64");
+test("profile links and the split college and course", () => {
+  const v = readApplication({ ...ME, github: "@some-one", linkedin: "www.linkedin.com/in/me" }).value; assert.equal(v.github, "https://github.com/some-one"); assert.equal(v.linkedin, "https://www.linkedin.com/in/me");
+  assert.equal(readApplication({ ...ME, linkedin: "me-1" }).value.linkedin, "https://linkedin.com/in/me-1"); assert.match(readApplication({ ...ME, github: "https://notgithub.com/x" }).error, /GitHub/); assert.match(readApplication({ ...ME, github: "javascript:alert(1)" }).error, /GitHub/);
+  assert.deepEqual(splitCourse("BCom, Delhi University"), { college: "Delhi University", course: "BCom" }); assert.deepEqual(splitCourse("Galgotias University"), { college: "Galgotias University", course: "" }); assert.deepEqual(splitCourse(undefined), { college: "", course: "" });
+});
+test("CVs: only the applicant can add one, only the owner can read it, and it goes when they go", async () => {
+  const t = setup(), cvs = () => t.env.DB.raw.prepare("SELECT COUNT(*) n FROM cvs").get().n; await t.send("post", JOB); await t.send("set-post", { id: 1, status: "live" }, { key: KEY });
+  const join = async n => (await t.send("apply", { ...ME, email: `s${n}@example.com`, post: "dw1" })).token, a = await join(1);
+  assert.equal((await t.cv("wrong", PDF)).status, 404); assert.equal((await t.cv(a, "PGh0bWw+")).status, 400); assert.equal((await t.cv(a, "JVBERi0" + "A".repeat(CV_TEXT))).status, 413); assert.equal(cvs(), 0);
+  assert.ok((await t.cv(a, PDF)).ok); assert.ok((await t.cv(a, PDF)).ok); assert.equal(cvs(), 1);
+  assert.equal((await t.send("get-cv", { id: 1 })).status, 401); assert.equal((await t.send("get-cv", { id: 1 }, { key: KEY })).pdf, PDF); const p = (await t.send("list", {}, { key: KEY })).people[0]; assert.equal(p.cv, 1); assert.equal(p.college, "Test College"); assert.ok(!JSON.stringify(p).includes(PDF));
+  await t.send("withdraw", { token: a }); assert.equal(cvs(), 0);
+  await t.cv(await join(2), PDF); await t.send("delete-person", { id: 2 }, { key: KEY }); assert.equal(cvs(), 0);
+  await t.cv(await join(3), PDF); t.env.DB.raw.exec("UPDATE applicants SET created = '2020-01-01T00:00:00.000Z'"); store.clear(); await t.live(); assert.equal(cvs(), 0);
+  await t.cv(await join(4), PDF); await t.send("delete-post", { id: 1 }, { key: KEY }); assert.equal(cvs(), 0);
+});
+test("the live database, made before these boxes existed, is upgraded and keeps its applicants", async () => {
+  const t = setup(); t.env.DB.raw.exec("CREATE TABLE applicants (id INTEGER PRIMARY KEY AUTOINCREMENT, post INTEGER NOT NULL, status TEXT NOT NULL, created TEXT NOT NULL, token TEXT NOT NULL, name TEXT, email TEXT, phone TEXT, course TEXT, grad TEXT, link TEXT, note TEXT, UNIQUE(post, email))");
+  t.env.DB.raw.prepare("INSERT INTO applicants (post, status, created, token, name, email, course) VALUES (1, 'new', ?, 'x', 'Old One', 'old@example.com', 'BBA, Old College')").run(new Date().toISOString());
+  await t.send("post", JOB); await t.send("set-post", { id: 1, status: "live" }, { key: KEY }); assert.ok((await t.send("apply", { ...ME, post: "dw1" })).ok);
+  const { people } = await t.send("list", {}, { key: KEY }); assert.equal(people.length, 2); assert.equal(people[1].course, "BBA, Old College"); assert.equal(people[1].college, null); assert.equal(people[0].city, "Pune");
 });
