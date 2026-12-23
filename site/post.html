@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Hind:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="trial.css">
+<title>Post an internship on Darwaza</title><meta name="description" content="Post a real internship in India for college students, free during our trial."></head><body>
+<header><a href="./">← Darwaza</a></header><main>
+<h1>Post an internship</h1>
+<p>Free during our trial. We check every post by hand before students see it, then introduce you to applicants by email.</p>
+<form id="f" novalidate>
+ <div class="grid">
+  <label>Company<input name="company" autocomplete="organization" maxlength="80"></label>
+  <label>Company website<input name="website" inputmode="url" placeholder="yourcompany.com"></label>
+  <label>Internship title<input name="title" placeholder="Marketing Intern" maxlength="90"></label>
+  <label>Field<select name="field" id="field"><option value="">Choose a field</option></select></label>
+  <label>City in India<input name="city" placeholder="Pune" maxlength="40"></label>
+  <label class="tick"><input type="checkbox" name="remote"> Can be done remotely</label>
+  <label>Monthly stipend in ₹ (0 if unpaid)<input name="stipend" type="number" min="0" inputmode="numeric" placeholder="10000"></label>
+  <label>Length in months<input name="months" type="number" min="1" max="12" inputmode="numeric" placeholder="3"></label>
+  <label>How many interns?<input name="openings" type="number" min="1" inputmode="numeric" value="1"></label>
+  <label>Last date to apply<input name="closes" type="date"></label>
+  <label class="wide">What will they do? One task on each line<textarea name="work" rows="4" placeholder="Plan weekly Instagram posts&#10;Write product descriptions" maxlength="600"></textarea></label>
+  <label class="wide">Who can apply?<input name="who" placeholder="Any bachelor's student. No experience needed" maxlength="200"></label>
+  <label class="wide">Useful skills (optional)<input name="skills" placeholder="Canva, Excel" maxlength="160"></label>
+  <label>Your name<input name="contact" autocomplete="name" maxlength="80"></label>
+  <label>Work email<input name="email" type="email" autocomplete="email"></label>
+ </div>
+ <label class="fax" aria-hidden="true">Fax<input name="fax" tabindex="-1" autocomplete="off"></label>
+ <label class="tick"><input type="checkbox" name="nofee"> We will never charge students a fee, deposit or training cost.</label>
+ <p class="small soft">Your name and email are not shown on the site. We use them to check the post, and share them only with applicants we introduce to you.</p>
+ <p class="error" id="err" role="alert"></p><button class="go" id="send">Send for checking</button>
+</form>
+<div id="done" class="panel" hidden><h2 tabindex="-1" id="dh">Thanks, we have your post</h2><p>We'll check it, and may email you first. Once it's approved, students can apply until your last date.</p><p><a href="post.html">Post another internship</a></p></div>
+</main><script type="module">
+import { FIELDS } from "./trial.js"; const $ = id => document.getElementById(id);
+for (const f of FIELDS) $("field").add(new Option(f, f));
+const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), c = document.querySelector("[name=closes]"); c.min = iso(1); c.max = iso(59);
+$("f").onsubmit = async e => { e.preventDefault(); const d = Object.fromEntries(new FormData($("f"))); d.remote = !!d.remote; d.nofee = !!d.nofee; $("err").textContent = ""; $("send").disabled = true;
+  let r = {}; try { r = await (await fetch("api/trial", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "post", data: d }) })).json(); } catch { r.error = "We couldn't reach the server. Your answers are still here, so please try again."; }
+  $("send").disabled = false; if (!r.ok) return $("err").textContent = r.error || "Please try again."; $("f").hidden = true; $("done").hidden = false; $("dh").focus(); };
+</script></body></html>

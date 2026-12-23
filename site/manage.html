@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Hind:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="trial.css">
+<title>Darwaza manager</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"></head><body>
+<header><a href="./">← Darwaza</a></header><main>
+<h1>Manage internships</h1>
+<form id="login" class="panel"><label>Password<input id="key" type="password" autocomplete="current-password"></label><p class="error" id="err" role="alert"></p><button class="go">Open</button></form>
+<div id="app" class="stack" hidden><div class="acts"><a class="btn" href="post.html" target="_blank">Add an internship</a><button id="fresh">Refresh</button><button id="out">Lock</button></div><p id="sum" role="status"></p><div id="list" class="stack"></div></div>
+</main><script type="module">
+import { APPLICANT, POST } from "./trial.js";
+const $ = id => document.getElementById(id), esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), day = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+let key = sessionStorage.getItem("dk") || "", posts = [], people = [];
+async function call(act, data = {}) { let r; try { r = await (await fetch("api/trial", { method: "POST", headers: { "Content-Type": "application/json", "X-Admin-Key": key }, body: JSON.stringify({ act, data }) })).json(); } catch { r = { error: "Couldn't reach the server. Please try again." }; } if (r.error) throw new Error(r.error); return r; }
+const safe = fn => async (...a) => { try { await fn(...a); } catch (e) { $("app").hidden ? $("err").textContent = e.message : $("sum").textContent = e.message; } };
+const load = async () => { ({ posts, people } = await call("list")); sessionStorage.setItem("dk", key); $("login").hidden = true; $("app").hidden = false; draw(); };
+// The introduction is sent from your own email app, so nothing leaves without you pressing send.
+const mail = (p, a) => `mailto:${encodeURIComponent(p.email)}?cc=${encodeURIComponent(a.email)}&subject=${encodeURIComponent(`Introduction: ${a.name} for ${p.title} at ${p.company}`)}&body=${encodeURIComponent(
+`Hello ${p.contact},
+
+Meet ${a.name}, who applied for your ${p.title} internship on Darwaza.
+
+Course: ${a.course}, graduating in ${a.grad}
+${a.link ? `Work: ${a.link}\n` : ""}Email: ${a.email}${a.phone ? `\nPhone: ${a.phone}` : ""}
+
+In their words:
+${a.note.slice(0, 900)}
+
+You are both on this email, so please reply to all to arrange a time to talk. Please never pay anyone a fee for this internship.
+
+Thank you,
+Darwaza`)}`;
+const wa = (p, a) => `https://wa.me/${a.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hi ${a.name}, this is Darwaza. I've introduced you to ${p.company} by email for the ${p.title} internship. Please check your inbox and spam folder.`)}`;
+const person = (p, a) => `<div class="person"><h3>${esc(a.name)}</h3><p>${esc(a.course)}, graduating in ${esc(a.grad)}</p><p class="soft small">${esc(a.email)}${a.phone ? ` · ${esc(a.phone)}` : ""} · Applied ${day(a.created)}</p>${/^https:\/\//.test(a.link) ? `<p><a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">See their work</a></p>` : ""}<p class="note">${esc(a.note)}</p>
+ <div class="acts"><a class="btn go" href="${esc(mail(p, a))}" data-intro="${a.id}">Introduce by email</a>${a.phone ? `<a class="btn" href="${esc(wa(p, a))}" target="_blank" rel="noopener">Message on WhatsApp</a>` : ""}<select data-person="${a.id}" aria-label="Status of ${esc(a.name)}">${Object.entries(APPLICANT).map(([k, v]) => `<option value="${k}"${k === a.status ? " selected" : ""}>${v}</option>`).join("")}</select><button class="bad" data-delete="person" data-id="${a.id}">Delete</button></div></div>`;
+function draw() {
+  $("sum").textContent = `${posts.filter(p => p.status === "pending").length} to check, ${posts.filter(p => p.status === "live").length} live, ${people.length} applicant${people.length === 1 ? "" : "s"}, ${people.filter(a => a.status === "new").length} waiting for an introduction.`;
+  $("list").innerHTML = ["pending", "live", "closed"].map(s => { const mine = posts.filter(p => p.status === s); return mine.length ? `<h2>${POST[s]}</h2>` + mine.map(p => { const who = people.filter(a => a.post === p.id); return `<div class="panel"><h3>${esc(p.title)}</h3><p>${esc(p.company)} · ${esc([p.city, p.remote ? "Remote" : ""].filter(Boolean).join(" · "))} · ${p.stipend ? `₹${p.stipend.toLocaleString("en-IN")} a month` : "Unpaid"} · ${p.months} month${p.months === 1 ? "" : "s"} · ${p.openings} opening${p.openings === 1 ? "" : "s"}</p><p class="soft small">Last date ${day(p.closes)} · ${esc(p.contact)}, ${esc(p.email)} · <a href="${esc(p.website)}" target="_blank" rel="noopener noreferrer">Website</a></p>
+   ${p.warnings.length ? `<div class="warn"><b>Check these</b><ul>${p.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}<ul>${p.work.split("\n").map(w => `<li>${esc(w)}</li>`).join("")}</ul><p><b>Who:</b> ${esc(p.who)}</p>${p.skills ? `<p><b>Skills:</b> ${esc(p.skills)}</p>` : ""}
+   ${s === "pending" ? `<p class="small soft">Before you approve: open the website, and call or email the company using contact details from that website.</p>` : ""}
+   <div class="acts">${s === "live" ? `<button data-post="closed" data-id="${p.id}">Close to applicants</button>` : `<button class="go" data-post="live" data-id="${p.id}">${s === "pending" ? "Approve and show to students" : "Open again"}</button>`}<button class="bad" data-delete="post" data-id="${p.id}">Delete</button></div>
+   ${s === "pending" ? "" : `<h3>${who.length} applicant${who.length === 1 ? "" : "s"}</h3>${who.map(a => person(p, a)).join("")}`}</div>`; }).join("") : ""; }).join("") || `<p class="panel">No internships yet. Select “Add an internship”, or send the page to a company you know.</p>`;
+}
+$("login").onsubmit = e => { e.preventDefault(); key = $("key").value; $("err").textContent = ""; safe(load)(); };
+$("fresh").onclick = safe(load); $("out").onclick = () => { sessionStorage.removeItem("dk"); location.reload(); };
+$("list").onclick = safe(async e => { const b = e.target.closest("[data-post],[data-delete],[data-intro]"); if (!b) return; const id = +(b.dataset.id || b.dataset.intro);
+  if (b.dataset.intro) { const a = people.find(a => a.id === id); if (a.status === "new") { await call("set-person", { id, status: "introduced" }); await load(); } return; }
+  if (b.dataset.delete) { // two taps, because this can't be undone
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = b.dataset.delete === "post" ? "Delete it and its applicants?" : "Delete for good?"; return; }
+    await call("delete-" + b.dataset.delete, { id }); } else await call("set-post", { id, status: b.dataset.post });
+  await load(); });
+$("list").onchange = safe(async e => { const id = +e.target.dataset.person; if (id) { await call("set-person", { id, status: e.target.value }); await load(); } });
+if (key) safe(load)();
+</script></body></html>

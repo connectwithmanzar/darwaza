@@ -14,11 +14,12 @@ const PLACES = ["India and the Gulf", "India", "Anywhere in the Gulf", ...GULF, 
 const STATUS = ["Saved", "Applied", "Got a reply", "Interview", "Offer", "No reply", "Rejected"];
 const REPLIED = ["Got a reply", "Interview", "Offer", "Rejected"];
 const INPUTS = ["level", "grad", "exp", "home", "field", "where", "skills", "name", "course", "about"];
-const TABS = ["open", "ask", "no", "paid", "pitch"];
+const TABS = ["open", "ask", "no", "direct", "paid", "pitch"];
 const EXPLAIN = {
   open: "The post says students or beginners like you can apply, and we found nothing that rules you out.",
   ask: "Nothing rules you out, but something important is unclear. Ask the employer before you spend time on it.",
   no: "The post asks for something you don't have. We show the employer's line so you can check.",
+  direct: "Companies in our trial posted these on Darwaza. We check each one, then introduce you to the company by email.",
   paid: "Programmes with published pay that job boards often miss. Checked on the official pages on 22 December 2026.",
   pitch: "No internship is advertised here. These employers have a job open to beginners, so you can ask if they take interns.",
 };
@@ -80,7 +81,7 @@ function spread(list) { // best first, but no employer fills the page: each repe
   return list.map(r => ({ r, s: score(r) })).sort((a, b) => b.s - a.s).map(o => { const k = n[o.r.c] = (n[o.r.c] || 0) + 1; return { r: o.r, s: o.s - (k - 1) * 4 }; }).sort((a, b) => b.s - a.s).map(o => o.r);
 }
 function groups() {
-  const g = { open: [], ask: [], no: [], pitch: spread(pitches.filter(r => inPlace(r) && inField(r) && found(r))) };
+  const g = { open: [], ask: [], no: [], direct: roles.filter(r => r.s === "darwaza"), pitch: spread(pitches.filter(r => inPlace(r) && inField(r) && found(r))) };
   for (const r of roles) if (inPlace(r) && inField(r) && found(r)) g[fit(r, state.me).v].push(r);
   for (const k of ["open", "ask", "no"]) g[k] = spread(g[k]);
   return g;
@@ -91,12 +92,12 @@ const say = w => `<p><b>${esc(w.t)}.</b>${w.q ? ` <q>${esc(w.q)}</q>` : ""}</p>`
 const payRow = r => { const p = payOf(r), l = r.x?.duration?.v; return p || l ? `<p><span class="pay">${esc(p || "Pay not given")}</span> · ${esc(l || "Length not given")}</p>` : `<p class="soft">Pay and length not given</p>`; };
 function dateRow(r, full) {
   const n = r.e ? daysTo(r.e, localDay()) : 99, by = !r.e ? "" : n > 3 ? `Apply by ${short(r.e)}` : `<span class="soon">${n < 1 ? "Closes today" : n === 1 ? "Closes tomorrow" : `Closes in ${n} days`}</span>`;
-  return `<p class="soft small">${[by, full || !r.e ? `Posted ${short(r.d)}` : "", /^unstop/.test(r.s) ? "Listed on Unstop" : full ? "From the employer's careers page" : ""].filter(Boolean).join(" · ")}</p>`;
+  return `<p class="soft small">${[by, full || !r.e ? `Posted ${short(r.d)}` : "", r.s === "darwaza" ? "Posted on Darwaza by the company" : /^unstop/.test(r.s) ? "Listed on Unstop" : full ? "From the employer's careers page" : ""].filter(Boolean).join(" · ")}</p>`;
 }
 const chip = v => `<span class="chip ${v === "open" ? "" : v}">${LABEL[v]}</span>`;
 
 function card(r, pick) { // pick: { why } when this card is one of the AI picks
-  const kept = state.tracked.some(t => t.id === r.id), f = !r.pitch && fit(r, state.me), isNew = fresh.has(r.id) ? `<span class="chip new">New</span>` : "";
+  const kept = state.tracked.some(t => t.id === r.id), f = !r.pitch && fit(r, state.me), isNew = (r.s === "darwaza" ? `<span class="chip new">Apply here</span>` : "") + (fresh.has(r.id) ? `<span class="chip new">New</span>` : "");
   const line = r.pitch ? { t: "Beginners welcome", q: r.q } : f.why[0];
   return `<li>${pick || isNew ? `<p class="chips">${pick ? chip(f.v) : ""}${isNew}</p>` : ""}<h3>${esc(r.t)}</h3><p class="soft">${esc(r.c)} · ${esc(placeOf(r))}${r.r ? " · Remote" : ""}</p>
   ${r.pitch ? "" : payRow(r) + dateRow(r)}
@@ -109,8 +110,9 @@ function draw() {
   const g = groups(), open = PROGRAMMES.filter(p => !p.to || p.to >= localDay());
   $("t-pitch").hidden = !g.pitch.length; if (state.tab === "pitch" && !g.pitch.length) state.tab = "open";
   for (const t of ["open", "ask", "no"]) { $("t-" + t).textContent = `${LABEL[t]} ${g[t].length}`; $("t-" + t).setAttribute("aria-selected", state.tab === t); }
+  $("t-direct").hidden = !g.direct.length; $("t-direct").textContent = `Apply on Darwaza (${g.direct.length})`; if (state.tab === "direct" && !g.direct.length) state.tab = "open";
   $("t-paid").textContent = `Paid programmes (${open.length})`; $("t-pitch").textContent = `Ask for an internship (${g.pitch.length})`;
-  for (const t of ["paid", "pitch"]) $("t-" + t).setAttribute("aria-pressed", state.tab === t);
+  for (const t of ["direct", "paid", "pitch"]) $("t-" + t).setAttribute("aria-pressed", state.tab === t);
   const n = g.open.length + g.ask.length + g.no.length;
   $("lead").textContent = `We read ${roles.length.toLocaleString("en-IN")} live posts from employers' career pages and Unstop, updated daily. Free, no account.`;
   $("count").textContent = n ? `${n.toLocaleString("en-IN")} ${n === 1 ? "internship matches" : "internships match"} your search` : "No internships match your search today";
@@ -195,15 +197,17 @@ function plainKit(r, proof) {
     gap: "If you have little experience, one finished sample is stronger than a longer resume." };
 }
 function drawRole(r, kit) {
-  const f = !r.pitch && fit(r, state.me), t = state.tracked.find(t => t.id === r.id), wa = `https://wa.me/?text=${encodeURIComponent(shareText(r))}`;
+  const f = !r.pitch && fit(r, state.me), t = state.tracked.find(t => t.id === r.id), here = r.s === "darwaza", sent = here && t?.token, wa = `https://wa.me/?text=${encodeURIComponent(shareText(r))}`;
   $("kt").textContent = r.t; $("ks").textContent = `${r.c}, ${placeOf(r)}`;
   $("kb").innerHTML = `<div class="stack">${f ? `<p class="chips">${chip(f.v)}</p>${f.why.map(say).join("")}${payRow(r)}${dateRow(r, true)}` : `<h3>Ask for an internship</h3><p>No internship is advertised. You're asking if they would take an intern.</p>${r.q ? say({ t: "Beginners welcome", q: r.q }) : ""}`}
-   <div class="acts"><a class="btn go" href="${link(r.u)}" target="_blank" rel="noopener">Read the employer's post</a><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Share on WhatsApp</a><button id="share">Copy to share</button></div><p class="soft small">Never pay a fee to apply or to get hired.</p>${r.x?.work?.length ? `<h3>What you'd do</h3><ul class="plain">${r.x.work.map(w => `<li>${esc(w)}</li>`).join("")}</ul><p class="soft small">In the employer's words.</p>` : ""}</div>
+   <div class="acts">${here ? `<button class="go" id="toapply" ${sent ? "disabled" : ""}>${sent ? "You applied" : "Apply here"}</button><a class="btn" href="${link(r.u)}" target="_blank" rel="noopener">Company website</a>` : `<a class="btn go" href="${link(r.u)}" target="_blank" rel="noopener">Read the employer's post</a>`}<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Share on WhatsApp</a><button id="share">Copy to share</button></div><p class="soft small">Never pay a fee to apply or to get hired.</p>${r.x?.work?.length ? `<h3>What you'd do</h3><ul class="plain">${r.x.work.map(w => `<li>${esc(w)}</li>`).join("")}</ul><p class="soft small">In the employer's words.</p>` : ""}</div>
   <div class="panel stack"><h3>Show, don't tell</h3><label>Link to something you've finished, and what it is (optional)<input id="proof" placeholder="https://… A dashboard I built with public cricket data" value="${esc(t?.proof || "")}"></label><button class="go" id="write">${kit ? "Write it again" : "Write my message with AI"}</button>${kit ? "" : `<p class="small">No sample yet? AI will suggest one you can finish in an afternoon.</p>`}</div>
-  ${kit ? `<div class="stack"><h3>Your message</h3>${kit.basic ? "<p>AI is not working right now, so this is a basic draft.</p>" : ""}<textarea id="msg" aria-label="Your message"></textarea><div id="doubts" role="status"></div><div class="acts"><button class="go" id="copy">Copy message</button>${r.pitch ? `<a class="btn" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${r.c} ${r.f} ${r.city || r.n}`)}">Find who to send it to</a>` : `<a class="btn" target="_blank" rel="noopener" href="${link(r.u)}">Open the application</a>`}<button id="done">I sent it</button></div></div>
+  ${kit ? `<div class="stack"><h3>Your message</h3>${kit.basic ? "<p>AI is not working right now, so this is a basic draft.</p>" : ""}<textarea id="msg" aria-label="Your message"></textarea><div id="doubts" role="status"></div><div class="acts"><button class="go" id="copy">Copy message</button>${r.pitch ? `<a class="btn" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${r.c} ${r.f} ${r.city || r.n}`)}">Find who to send it to</a>` : here ? sent ? "" : `<button id="usemsg">Use this in my application</button>` : `<a class="btn" target="_blank" rel="noopener" href="${link(r.u)}">Open the application</a>`}${here ? "" : `<button id="done">I sent it</button>`}</div></div>
   <details><summary>A sample to make first, your weak spot, and practice questions</summary><div class="stack"><h3>Make this first: ${esc(kit.project?.title)}</h3><ol>${(kit.project?.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol><p>Finish it, paste the link above, and write the message again.</p></div>
   <div class="stack"><h3>Your weak spot</h3><p>${esc(kit.gap)}</p></div>
-  <div class="stack"><h3>Practise these questions</h3><ul class="plain">${(kit.questions || []).map(s => `<li>${esc(s)}</li>`).join("")}</ul></div></details>` : ""}`;
+  <div class="stack"><h3>Practise these questions</h3><ul class="plain">${(kit.questions || []).map(s => `<li>${esc(s)}</li>`).join("")}</ul></div></details>` : ""}
+  ${here && !sent ? applyForm(r) : ""}`;
+  if (here && !sent) wireApply(r);
   $("share").onclick = () => copy(shareText(r), "Copied. Send it to a friend.");
   $("write").onclick = () => write(r);
   if (!kit) return;
@@ -211,7 +215,26 @@ function drawRole(r, kit) {
   const checkMsg = () => { const d = doubts($("msg").value, state.me, r, $("proof").value.trim()); $("doubts").innerHTML = d.length ? `<div class="panel"><p><b>Check before you send</b></p>${listOf(d)}</div>` : ""; }; checkMsg();
   $("msg").oninput = () => { kit.message = $("msg").value; checkMsg(); const t = state.tracked.find(t => t.id === r.id); if (t) { t.kit = kit; save(); } };
   $("copy").onclick = () => copy($("msg").value, "Message copied");
-  $("done").onclick = () => { track(r, "Applied", { kit, proof: $("proof").value.trim() }); $("kit").close(); toast("Added to My applications"); };
+  if ($("usemsg")) $("usemsg").onclick = () => { $("apply").elements.note.value = $("msg").value.slice(0, 1500); $("apply").oninput(); $("apply").scrollIntoView(); $("apply").elements.note.focus({ preventScroll: true }); };
+  if ($("done")) $("done").onclick = () => { track(r, "Applied", { kit, proof: $("proof").value.trim() }); $("kit").close(); toast("Added to My applications"); };
+}
+/* ---------- applying on Darwaza, for internships companies posted here ---------- */
+const drafts = {};
+function applyForm(r) {
+  const d = drafts[r.id] || { name: state.me.name, course: state.me.course, grad: state.me.grad }, box = (k, label, more = "") => `<label>${label}<input name="${k}" value="${esc(d[k])}" ${more}></label>`;
+  return `<form class="panel stack" id="apply" novalidate style="grid-template-columns:minmax(0,1fr)"><h3>Apply to ${esc(r.c)}</h3><div class="grid">${box("name", "Your name", `autocomplete="name"`)}${box("email", "Email", `type="email" autocomplete="email"`)}${box("phone", "WhatsApp number (optional)", `type="tel" autocomplete="tel"`)}${box("course", "College and course")}<label>Graduating in<select name="grad">${$("grad").innerHTML}</select></label>${box("link", "Link to your work (optional)", `inputmode="url" placeholder="https://…"`)}</div>
+   <label>Your message to the company<textarea name="note" maxlength="1500" placeholder="Why you want this internship, and something you've done that's close to it">${esc(d.note)}</textarea></label><label class="fax" aria-hidden="true">Fax<input name="fax" tabindex="-1" autocomplete="off"></label>
+   <label class="tick top"><input type="checkbox" name="agree"> <span>I'm 18 or older. Darwaza can store these details and share them with ${esc(r.c)} for this internship.</span></label><p class="soft small">You can withdraw them from Applications. We delete them after about 90 days.</p><p class="tag" id="aerr" role="alert"></p><button class="go">Send my application</button></form>`;
+}
+async function trial(act, data) { try { return await (await fetch("api/trial", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act, data }), signal: AbortSignal.timeout(20000) })).json(); } catch { return { error: "We couldn't reach the server. Please try again." }; } }
+function wireApply(r) {
+  const f = $("apply"), read = () => ({ ...Object.fromEntries(new FormData(f)), agree: f.elements.agree.checked }); f.elements.grad.value = (drafts[r.id] || state.me).grad || "";
+  $("toapply").onclick = () => { f.scrollIntoView(); f.elements.name.focus({ preventScroll: true }); };
+  f.oninput = () => { drafts[r.id] = read(); };
+  f.onsubmit = async e => { e.preventDefault(); $("aerr").textContent = ""; let res;
+    await busy(f.querySelector("button"), "Sending…", async () => { res = await trial("apply", { ...read(), post: r.id }); });
+    if (!res.ok) return $("aerr").textContent = res.error || "Please try again.";
+    delete drafts[r.id]; track(r, "Applied", { token: res.token }); $("kit").close(); toast(`Sent. If ${r.c} is interested, we'll introduce you by email.`); };
 }
 let run = 0;
 async function write(r) {
@@ -241,7 +264,7 @@ const results = () => { const sent = state.tracked.filter(t => t.status !== "Sav
 function drawTracked() {
   const s = results(); $("rate").textContent = s.sent ? `${s.back} of ${s.sent} employers replied.` : "Mark an application as applied to start counting replies."; $("copyrate").hidden = !s.sent;
   $("tracked").innerHTML = state.tracked.map(t => `<li><div><h3>${esc(t.o.pitch ? `Pitch: ${t.o.t}` : t.o.t)}</h3><p>${esc(t.o.c)}, ${esc(placeOf(t.o))}</p>${t.status === "Applied" && t.follow ? `<p class="${t.follow <= localDay() ? "tag" : "soft"}">Follow up ${t.follow <= localDay() ? "now" : "on " + day(t.follow)}</p>` : ""}${loaded && !t.o.pitch && t.status === "Saved" && !roles.some(r => r.id === t.id) ? `<p class="tag">No longer in our listings. Check the post is still open.</p>` : ""}</div>
-  <div class="acts"><select data-status="${esc(t.id)}" aria-label="Status" style="width:auto">${STATUS.map(s => `<option${s === t.status ? " selected" : ""}>${s}</option>`).join("")}</select><button data-role="${esc(t.id)}">Open</button><button data-drop="${esc(t.id)}">Remove</button></div></li>`).join("") || `<li><div><h3>No applications yet</h3><p>Save an internship and it will appear here.</p></div></li>`;
+  <div class="acts"><select data-status="${esc(t.id)}" aria-label="Status" style="width:auto">${STATUS.map(s => `<option${s === t.status ? " selected" : ""}>${s}</option>`).join("")}</select><button data-role="${esc(t.id)}">Open</button>${t.token ? `<button data-withdraw="${esc(t.id)}">Withdraw</button>` : `<button data-drop="${esc(t.id)}">Remove</button>`}</div></li>`).join("") || `<li><div><h3>No applications yet</h3><p>Save an internship and it will appear here.</p></div></li>`;
 }
 
 /* ---------- scam check ---------- */
@@ -257,6 +280,8 @@ document.addEventListener("click", e => {
   const { role, save: keep, drop } = b.dataset;
   if (role) { const r = find(role); if (r) openRole(r); }
   if (keep) { const r = find(keep); if (r) { track(r, "Saved"); toast("Saved to My applications"); } }
+  if (b.dataset.withdraw) { const t = state.tracked.find(t => t.id === b.dataset.withdraw); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Delete my application?"; return; }
+    busy(b, "Deleting…", () => trial("withdraw", { token: t.token })).then(res => { if (!res.ok) return toast(res.error); state.tracked = state.tracked.filter(x => x !== t); save(); draw(); drawTracked(); toast("Withdrawn. We deleted your details. If we already introduced you, the company may still have them."); }); }
   if (drop) { const i = state.tracked.findIndex(t => t.id === drop), [t] = state.tracked.splice(i, 1), redo = () => { save(); draw(); drawTracked(); }; redo(); toast("Removed", () => { state.tracked.splice(i, 0, t); redo(); }); }
 });
 document.addEventListener("change", e => { const id = e.target.dataset?.status; if (id) track(state.tracked.find(t => t.id === id).o, e.target.value); });
@@ -298,8 +323,9 @@ addEventListener("hashchange", route); route(); drawTracked();
 addEventListener("claude:export", e => { const g = groups(); e.detail.setRows("#results", ["open", "ask", "no"].flatMap(k => g[k].map(r => ({ Verdict: LABEL[k], Role: r.t, Company: r.c, Place: placeOf(r), Why: fit(r, state.me).why.map(w => w.t).join("; "), Link: r.u })))); });
 
 try {
+  const direct = claudeAI ? [] : fetch("api/trial", { signal: AbortSignal.timeout(2500) }).then(r => r.ok ? r.json() : {}).then(d => Array.isArray(d.posts) ? d.posts : []).catch(() => []);
   const res = await fetch("jobs.json"); if (!res.ok) throw new Error(res.status);
-  const d = await res.json(); roles = d.internships.filter(r => !r.e || r.e >= localDay()); pitches = d.pitches.map(r => ({ ...r, pitch: true })); loaded = true;
+  const d = await res.json(); roles = [...await direct, ...d.internships.filter(r => !r.e || r.e >= localDay())]; pitches = d.pitches.map(r => ({ ...r, pitch: true })); loaded = true;
   if (state.seen) { const was = new Set(state.seen); fresh = new Set(roles.filter(r => !was.has(r.id)).map(r => r.id)); if (fresh.size) toast(`${fresh.size} new internship${fresh.size === 1 ? "" : "s"} since your last visit`); }
   state.seen = roles.map(r => r.id); save(); $("door").classList.add("open"); draw(); drawTracked(); route();
 } catch (e) { console.error(e); $("lead").textContent = "Today's internships didn't load. Please refresh the page."; }
