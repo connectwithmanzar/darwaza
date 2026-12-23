@@ -4,7 +4,7 @@ import { candidates, daysTo, score as base } from "./match.js";
 import { flags } from "./scam.js";
 import { fit, LABEL } from "./fit.js";
 import { joined, remember, trial } from "./send.js";
-import { GULF_ON, HELP_PRICE } from "./trial.js";
+import { GULF_ON, PACKS, rupees } from "./trial.js";
 import { calm, countTo, mine, morph, still, typing } from "./motion.js";
 import { PROGRAMMES } from "./programmes.js";
 
@@ -28,7 +28,7 @@ const EXPLAIN = {
 
 /* ---------- saved state ---------- */
 const KEY = "darwaza2";
-let state = { me: {}, tracked: [], tab: "open", seen: null, picks: null, nope: [], skip: [], help: null };
+let state = { me: {}, tracked: [], tab: "open", seen: null, picks: null, nope: [], skip: [], help: null, ai: "" };
 try {
   const now = JSON.parse(localStorage.getItem(KEY) || "null"), old = JSON.parse(localStorage.getItem("darwaza1") || "null");
   if (now) state = { ...state, ...now };
@@ -49,8 +49,8 @@ async function ai(task, data) {
     if (!sample) throw new Error("no AI here");
     return parse((await sample(TASKS[task](data))).text);
   }
-  const r = await fetch("api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task, data }), signal: AbortSignal.timeout(45000) });
-  if (!r.ok) throw Object.assign(new Error("AI unavailable"), { busy: r.status === 429 });
+  const r = await fetch("api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task, data, ...(task === "kit" ? { token: joined()?.token } : {}) }), signal: AbortSignal.timeout(45000) });
+  if (!r.ok) throw Object.assign(new Error("AI unavailable"), { busy: r.status === 429, locked: r.status === 402 });
   return r.json();
 }
 const AI_BUSY = "Too many AI requests came from your network in the last hour. Please try again later.";
@@ -70,7 +70,7 @@ const member = () => !!claudeAI || !!joined();
 const joinLink = r => `join.html${r ? `?next=${encodeURIComponent(r.id)}` : ""}`;
 
 /* ---------- matching ---------- */
-let roles = [], pitches = [], fresh = new Set(), shown = 20, loaded = false;
+let everything = [], roles = [], pitches = [], fresh = new Set(), shown = 20, loaded = false;
 function inPlace(r, w = state.me.where) {
   if (!w || w === PLACES[0]) return true;
   if (w === "Anywhere in the Gulf") return r.n !== "India";
@@ -79,6 +79,9 @@ function inPlace(r, w = state.me.where) {
   return r.n === w || r.city.startsWith(w);
 }
 const HIGH = 15000, high = r => { const p = r.x?.pay?.amt || "", n = /₹.*a month/.test(p) && p.match(/\d[\d,]*/); return !!n && +n[0].replace(/,/g, "") >= HIGH; };   // the lowest pay in the post counts, so a range can't mislead
+// The best-paid internships come with a package. Ones companies post here stay open to everyone, because those companies want applicants.
+const locked = r => high(r) && r.s !== "darwaza" && !canWrite();
+function gate() { roles = everything.filter(r => !locked(r)); const n = everything.filter(locked).length; for (const id of ["v-high", "m-high"]) { $(id).hidden = !n; $(id).querySelector("b").textContent = n; } if (!canWrite()) $("high-only").checked = false; $("high-only").parentElement.hidden = !canWrite(); }
 const found = r => { const has = `${r.t} ${r.c} ${r.city} ${r.n} ${r.f}`.toLowerCase(); return $("find-text").value.toLowerCase().split(/\s+/).every(w => has.includes(w)) && (!$("paid-only").checked || r.x?.pay?.v === "paid") && (!$("high-only").checked || high(r)); };
 const inField = r => !state.me.field || state.me.field === FIELDS[0] || r.f === state.me.field;
 const score = r => base(r, state.me, localDay()) + (fresh.has(r.id) ? 2 : 0);
@@ -134,16 +137,15 @@ function draw() {
 }
 
 /* ---------- visitors: search first, then a page of cards, fields and places ---------- */
-const NICK = { "Core engineering & science": "Engineering", "Law & policy": "Law" }, SHOW = 9, look = { f: "", p: "", h: false }, UG = { level: "ug", exp: "0", home: "india" };
+const NICK = { "Core engineering & science": "Engineering", "Law & policy": "Law" }, SHOW = 9, look = { f: "", p: "" }, UG = { level: "ug", exp: "0", home: "india" };
 const stillLabel = () => $("still").textContent = calm() ? "Play motion" : "Pause motion"; $("still").onclick = () => { still(!calm()); stillLabel(); };
 const rank = new Map(), rankOf = r => { if (!rank.has(r.id)) rank.set(r.id, base(r, UG, localDay()) + (r.s === "darwaza" ? 900 : 0) + (fit(r, UG).v === "open" ? 60 : 0) + (r.x?.pay?.amt ? 30 : 0)); return rank.get(r.id); };
 function mixed(list) { // no company twice, and at most two from one field, until there is nothing else to show
   const a = [], b = [], n = {}; for (const r of list) (a.length < SHOW && !a.some(x => x.c === r.c) && (look.f || (n[r.f] || 0) < 2) ? (n[r.f] = (n[r.f] || 0) + 1, a) : b).push(r); return [...a, ...b].slice(0, SHOW);
 }
 function drawListing() {
-  const words = $("q").value.toLowerCase().split(/\s+/), list = roles.filter(r => (!look.h || high(r)) && (!look.f || r.f === look.f) && inPlace(r, look.p) && words.every(w => `${r.t} ${r.c} ${r.city} ${r.n} ${r.f}`.toLowerCase().includes(w))).sort((a, b) => rankOf(b) - rankOf(a));
-  $("v-title").innerHTML = `${look.f || look.h ? `<em>${esc([look.h && "High-paid", NICK[look.f] || look.f].filter(Boolean).join(" "))}</em> internships` : look.p === "Remote" ? "<em>Remote</em> internships" : "Internships"}${look.p === "Remote" ? look.f || look.h ? ", <em>remote</em>" : "" : ` in <em>${esc((look.p || PLACES[0]).replace("Anywhere in", ""))}</em>`}${look.f || look.p || look.h ? ` <button class="clear" id="clear">Clear</button>` : ""}`;
-  $("v-high").setAttribute("aria-pressed", look.h); $("v-high").querySelector("small").textContent = roles.filter(high).length || "";
+  const words = $("q").value.toLowerCase().split(/\s+/), list = roles.filter(r => (!look.f || r.f === look.f) && inPlace(r, look.p) && words.every(w => `${r.t} ${r.c} ${r.city} ${r.n} ${r.f}`.toLowerCase().includes(w))).sort((a, b) => rankOf(b) - rankOf(a));
+  $("v-title").innerHTML = `${look.f ? `<em>${esc(NICK[look.f] || look.f)}</em> internships` : look.p === "Remote" ? "<em>Remote</em> internships" : "Internships"}${look.p === "Remote" ? look.f ? ", <em>remote</em>" : "" : ` in <em>${esc((look.p || PLACES[0]).replace("Anywhere in", ""))}</em>`}${look.f || look.p ? ` <button class="clear" id="clear">Clear</button>` : ""}`;
   countTo($("v-count"), list.length, n => `${n.toLocaleString("en-IN")} ${n === 1 ? "internship" : "internships"} open`);
   $("taste").innerHTML = mixed(list).map((r, i) => card(r).replace("<li ", `<li style="--i:${i}" `)).join("") || `<li><h3>Nothing matches that today</h3><p>Try fewer words, or pick a field below. New internships arrive every morning.</p></li>`;
   $("v-more").innerHTML = list.length > SHOW ? `<a href="join.html${look.f ? `?field=${encodeURIComponent(look.f)}` : ""}">Join free to see all ${list.length.toLocaleString("en-IN")}</a>` : "";
@@ -158,8 +160,8 @@ function drawVisitor() {
   const mix = new Set(); $("scene").innerHTML = paid.filter(r => !mix.has(r.f) && mix.add(r.f)).slice(0, 3).map(r => `<li>${tile(r)}<div><b>${esc(r.t)}</b><small>${esc(payOf(r))}</small></div></li>`).join("");
 }
 $("q").addEventListener("input", drawListing);
-$("visitor").addEventListener("click", e => { const b = e.target.closest("[data-lookf],[data-lookp],#clear,#v-high"); if (!b) return;
-  if (b.id === "clear") look.f = look.p = "", look.h = false; else if (b.id === "v-high") look.h = !look.h; else if ("lookf" in b.dataset) look.f = b.dataset.lookf; else look.p = b.dataset.lookp;
+$("visitor").addEventListener("click", e => { const b = e.target.closest("[data-lookf],[data-lookp],#clear"); if (!b) return;
+  if (b.id === "clear") look.f = look.p = ""; else if ("lookf" in b.dataset) look.f = b.dataset.lookf; else look.p = b.dataset.lookp;
   if (b.id !== "clear") $("q").value = ""; morph(() => { drawListing(); $("listing").scrollIntoView({ block: "start" }); }); });
 typing($("q"), ["marketing", "data intern", "finance mumbai", "software remote", "design"]);
 
@@ -275,12 +277,14 @@ function plainKit(r, proof) {
     questions: [`Why ${r.c}?`, "Tell me about something you made or organised.", "What hours can you work, and from when?"],
     gap: "If you have little experience, one finished sample is stronger than a longer resume." };
 }
+// AI messages come with a paid package. The server checks too.
+const canWrite = () => !!claudeAI || (state.ai || "") > new Date().toISOString();
 function drawRole(r, kit) {
   const f = !r.pitch && fit(r, state.me), t = state.tracked.find(t => t.id === r.id), here = r.s === "darwaza", mem = member(), sent = here && t?.token, wa = `https://wa.me/?text=${encodeURIComponent(shareText(r))}`;
   $("kt").textContent = r.t; $("ks").textContent = `${r.c}, ${placeOf(r)}`;
   $("kb").innerHTML = `<div class="stack">${f ? `<p class="chips">${chip(f.v)}</p>${f.why.map(say).join("")}${payRow(r)}${dateRow(r, true)}` : `<h3>Ask for an internship</h3><p>No internship is advertised. You're asking if they would take an intern.</p>${r.q ? say({ t: "Beginners welcome", q: r.q }) : ""}`}
    <div class="acts">${!mem ? `<a class="btn go big" href="${joinLink(r)}">Join free to apply</a>` : here ? `<button class="go" id="toapply" ${sent ? "disabled" : ""}>${sent ? "You applied" : "Apply here"}</button><a class="btn" href="${link(r.u)}" target="_blank" rel="noopener">Company website</a>` : `<a class="btn go" href="${link(r.u)}" target="_blank" rel="noopener">Read the employer's post</a>`}<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Share on WhatsApp</a><button id="share">Copy to share</button></div><p class="soft small">Never pay a fee to apply or to get hired.</p>${r.x?.work?.length ? `<h3>What you'd do</h3><ul class="plain">${r.x.work.map(w => `<li>${esc(w)}</li>`).join("")}</ul><p class="soft small">In the employer's words.</p>` : ""}</div>
-  ${mem ? `<div class="panel stack"><h3>Show, don't tell</h3><label>Link to something you've finished, and what it is (optional)<input id="proof" placeholder="https://… A dashboard I built with public cricket data" value="${esc(t?.proof || "")}"></label><button class="go" id="write">${kit ? "Write it again" : "Write my message with AI"}</button>${kit ? "" : `<p class="small">No sample yet? AI will suggest one you can finish in an afternoon.</p>`}</div>` : ""}
+  ${mem && canWrite() ? `<div class="panel stack"><h3>Show, don't tell</h3><label>Link to something you've finished, and what it is (optional)<input id="proof" placeholder="https://… A dashboard I built with public cricket data" value="${esc(t?.proof || "")}"></label><button class="go" id="write">${kit ? "Write it again" : "Write my message with AI"}</button>${kit ? "" : `<p class="small">No sample yet? AI will suggest one you can finish in an afternoon.</p>`}</div>` : mem && r.pitch ? `<p class="soft">Want AI to write your message? It comes with both <a href="#get-ready" data-shut>packages</a>.</p>` : ""}
   ${kit ? `<div class="stack"><h3>Your message</h3>${kit.basic ? "<p>AI is not working right now, so this is a basic draft.</p>" : ""}<textarea id="msg" aria-label="Your message"></textarea><div id="doubts" role="status"></div><div class="acts"><button class="go" id="copy">Copy message</button>${r.pitch ? `<a class="btn" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${r.c} ${r.f} ${r.city || r.n}`)}">Find who to send it to</a>` : here ? sent ? "" : `<button id="usemsg">Use this in my application</button>` : `<a class="btn" target="_blank" rel="noopener" href="${link(r.u)}">Open the application</a>`}${here ? "" : `<button id="done">I sent it</button>`}</div></div>
   <details><summary>A sample to make first, your weak spot, and practice questions</summary><div class="stack"><h3>Make this first: ${esc(kit.project?.title)}</h3><ol>${(kit.project?.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol><p>Finish it, paste the link above, and write the message again.</p></div>
   <div class="stack"><h3>Your weak spot</h3><p>${esc(kit.gap)}</p></div>
@@ -291,33 +295,36 @@ function drawRole(r, kit) {
   if (here && mem && !sent) wireApply(r);
   $("share").onclick = () => copy(shareText(r), "Copied. Send it to a friend.");
   if (!mem) return;
-  $("write").onclick = () => write(r);
+  if ($("write")) $("write").onclick = () => write(r);
   if (!kit) return;
   $("msg").value = kit.message;
-  const checkMsg = () => { const d = doubts($("msg").value, state.me, r, $("proof").value.trim()); $("doubts").innerHTML = d.length ? `<div class="panel"><p><b>Check before you send</b></p>${listOf(d)}</div>` : ""; }; checkMsg();
+  const checkMsg = () => { const d = doubts($("msg").value, state.me, r, $("proof")?.value.trim() || t?.proof || ""); $("doubts").innerHTML = d.length ? `<div class="panel"><p><b>Check before you send</b></p>${listOf(d)}</div>` : ""; }; checkMsg();
   $("msg").oninput = () => { kit.message = $("msg").value; checkMsg(); const t = state.tracked.find(t => t.id === r.id); if (t) { t.kit = kit; save(); } };
   $("copy").onclick = () => copy($("msg").value, "Message copied");
   if ($("usemsg")) $("usemsg").onclick = () => { if (!$("apply").elements) return $("apply").scrollIntoView(); $("apply").elements.note.value = $("msg").value.slice(0, 1500); $("apply").oninput(); $("apply").scrollIntoView(); $("apply").elements.note.focus({ preventScroll: true }); };
-  if ($("done")) $("done").onclick = () => { track(r, "Applied", { kit, proof: $("proof").value.trim() }); $("kit").close(); toast("Added to My applications"); };
+  if ($("done")) $("done").onclick = () => { track(r, "Applied", { kit, proof: $("proof")?.value.trim() || t?.proof || "" }); $("kit").close(); toast("Added to My applications"); };
 }
 /* ---------- optional paid help with one internship. Nothing is paid here: we email first ---------- */
+const isFor = (h, r) => h && h.pack === "ready" && h.t === r.t.slice(0, 90) && h.c === r.c.slice(0, 80);
 function helpBox(r) {
-  const h = state.help; if (h && h.id !== r.id && Date.now() - h.at < 30 * 864e5) return "";
-  if (h?.id === r.id) return `<div class="panel stack help"><h3>You asked for help with this one</h3><p>We'll email ${esc(joined().form?.email || "you")} to confirm. You haven't paid anything.</p><p class="tag" id="herr" role="alert"></p><div class="acts"><button id="no-help">Cancel my request</button></div></div>`;
-  return `<details class="panel help"><summary>Want help winning this one? ₹${HELP_PRICE}, optional</summary><div class="stack"><ul class="plain"><li>Your CV rewritten for this internship</li><li>What to fix on your LinkedIn profile</li><li>A 30-minute practice interview, with written feedback</li></ul>
+  const h = state.help, on = h && h.status !== "done"; if (on && !isFor(h, r)) return "";
+  if (on) return h.status === "paid" ? `<div class="panel stack help"><h3>We're helping you with this one</h3><p>We'll email you when your CV is ready. You can write messages with AI in the meantime.</p></div>`
+    : `<div class="panel stack help"><h3>You asked for help with this one</h3><p>We'll email ${esc(joined().form?.email || "you")} to confirm. You haven't paid anything.</p><p class="tag" id="herr" role="alert"></p><div class="acts"><button id="no-help">Cancel my request</button></div></div>`;
+  return `<details class="panel help"><summary>Want help winning this one? ${rupees(PACKS.ready.price)}, optional</summary><div class="stack"><ul class="plain"><li>Your CV rewritten for this internship</li><li>What to fix on your LinkedIn profile</li><li>All internships paying ₹15,000+ a month, for 30 days</li><li>Messages written by AI for any internship, for 30 days</li><li>5 likely interview questions, with written feedback on your answers</li></ul>
    <p><b>Pay nothing now.</b> We email you first, and you pay by UPI if you still want it. If you're not happy with your CV, you get your money back.</p><p class="tag" id="herr" role="alert"></p><button class="sun big" id="ask-help">Ask for help</button>
-   <p class="soft small">Applying is always free. Paying doesn't change your matches or your chances with a company, and we can't promise an interview. We'll use the details and any CV you joined with.</p></div></details>`;
+   <p>Short on time? <a href="#get-ready" data-shut>We can apply to 10 for you</a>.</p>
+   <p class="soft small">Applying yourself is always free. Paying doesn't change your chances with a company, and we can't promise an interview. We'll use the details and any CV you joined with.</p></div></details>`;
 }
 async function askHelp(r) {
-  $("herr").textContent = ""; let res; await busy($("ask-help"), "Sending…", async () => { res = await trial("help", { token: joined()?.token, title: r.t, company: r.c, link: r.u }); });
+  $("herr").textContent = ""; let res; await busy($("ask-help"), "Sending…", async () => { res = await trial("help", { token: joined()?.token, pack: "ready", title: r.t, company: r.c, link: r.u }); });
   if (res.join) { remember(null); location.href = joinLink(r); return; }
   if (!res.ok) return $("herr") && ($("herr").textContent = res.error || "Please try again.");
-  state.help = { id: r.id, at: Date.now() }; save(); $("kit").close(); toast("Request sent. We'll email you before you pay anything.");
+  state.help = { pack: "ready", status: "new", t: r.t.slice(0, 90), c: r.c.slice(0, 80), u: r.u }; save(); drawApply(); $("kit").close(); toast("Request sent. We'll email you before you pay anything.");
 }
 async function noHelp(r) {
   $("herr").textContent = ""; let res; await busy($("no-help"), "Cancelling…", async () => { res = await trial("nohelp", { token: joined()?.token }); });
   if (!res.ok && !res.join) return $("herr").textContent = res.error || "Please try again.";
-  state.help = null; save(); $("kit").close(); toast("Cancelled. You don't owe anything.");
+  state.help = null; save(); drawApply(); $("kit").close(); toast("Cancelled. You don't owe anything.");
 }
 
 /* ---------- applying on First Break, for internships companies posted here ---------- */
@@ -346,8 +353,9 @@ async function write(r) {
     try {
       kit = await ai("kit", { student: about(), company: r.c, place: placeOf(r), pitch: !!r.pitch, role: r.t, proof, facts: [r.q, x.work?.length ? "The intern would: " + x.work.join("; ") : "", ...["student", "fresher", "exp", "level", "grad", "duration", "visa"].map(k => x[k]?.q), x.skills?.length ? "Skills: " + x.skills.join(", ") : ""].filter(Boolean).join(" | ") });
       if (typeof kit?.message !== "string" || !Array.isArray(kit.project?.steps) || !Array.isArray(kit.questions)) throw new Error("incomplete");
-    } catch { kit = plainKit(r, proof); }
+    } catch (e) { kit = e.locked ? null : plainKit(r, proof); }
   });
+  if (!kit) { state.ai = ""; save(); gate(); draw(); if (mine === run) { drawRole(r, state.tracked.find(t => t.id === r.id)?.kit); toast("AI messages come with a package."); } return; }
   if (mine !== run || !$("kit").open) return;
   const t = state.tracked.find(t => t.id === r.id); if (t) { t.kit = kit; t.proof = proof; save(); }
   drawRole(r, kit); $("proof").value = proof; $("msg").scrollIntoView({ block: "center" });
@@ -394,7 +402,7 @@ for (const id of INPUTS) { if (state.me[id]) $(id).value = state.me[id]; $(id).a
 for (const t of TABS) $("t-" + t).onclick = () => { state.tab = t; shown = 20; save(); draw(); };
 for (const id of ["find-text", "paid-only", "high-only"]) $(id).addEventListener("input", () => { shown = 20; draw(); });
 $("more").onclick = () => { shown += 20; draw(); };
-$("kx").onclick = () => $("kit").close(); $("kit").addEventListener("close", () => { run++; if (location.hash.startsWith("#role-")) history.replaceState(null, "", location.hash.startsWith("#role-dw") ? "#apply-here" : "#find"); });
+$("kx").onclick = () => $("kit").close(); $("kb").addEventListener("click", e => { if (e.target.closest("[data-shut]")) $("kit").close(); }); $("kit").addEventListener("close", () => { run++; if (location.hash.startsWith("#role-")) history.replaceState(null, "", location.hash.startsWith("#role-dw") ? "#apply-here" : "#find"); });
 $("copyrate").onclick = () => { const s = results(); copy(`First Break results: ${s.sent} sent, ${s.back} replies, ${s.talks} interviews or offers.`, "Results copied"); };
 $("offer").oninput = () => drawFlags();
 $("profile").onsubmit = e => { e.preventDefault(); if (!loaded) return;
@@ -419,7 +427,7 @@ function route() {
   let h = location.hash.slice(1); if (h === "picks" && !member()) { history.replaceState(null, "", "#find"); h = "find"; } if (h === "picks" && loaded && !picking && !savedPicks().length && state.picks?.list.length !== 0) { history.replaceState(null, "", "#find"); h = "find"; }
   const v = VIEWS.includes(h) ? h : /^role-dw\d/.test(h) ? "apply-here" : "find";
   for (const s of VIEWS) { $("v-" + s).hidden = s !== v; const a = document.querySelector(`nav a[href="#${s}"]`); if (a) (v === "picks" ? s === "find" : s === v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); }
-  if (h.startsWith("role-")) { if (!loaded) return; const r = find(h.slice(5)); r ? openRole(r) : toast("That internship is no longer listed. Here are today's."); }
+  if (h.startsWith("role-")) { if (!loaded) return; const r = find(h.slice(5)); if (!r && everything.some(r => r.id === h.slice(5) && locked(r))) { location.hash = "get-ready"; return toast("That one pays ₹15,000+ a month, so it comes with a package."); } r ? openRole(r) : toast("That internship is no longer listed. Here are today's."); }
   else scrollTo(0, 0);
   if (v === "picks" && !picking) drawPicks();
 }
@@ -431,14 +439,28 @@ function drawJoin() {
     const f = j.form, from = { name: f.name, grad: f.grad, field: f.field, level: f.level, where: f.place === "gulf" ? PLACES[0] : f.place ? "India" : "", skills: f.skills, course: [f.course, f.college].filter(Boolean).join(", ") }; for (const k in from) if (from[k]) $(k).value = state.me[k] = from[k]; state.synced = j.at || 1; save(); }
   mine(j ? j.form?.field || state.me.field : ""); if (!member() && !loaded) drawVisitor();
 }
-drawJoin(); addEventListener("pageshow", e => { if (e.persisted) drawJoin(); });
+async function plan() { // the server knows what they asked for and whether it's paid
+  const j = joined(); if (claudeAI) return; if (!j?.token) { if (state.help || state.ai) { state.help = null; state.ai = ""; save(); } return drawApply(); }
+  const r = await trial("plan", { token: j.token }); if (r.ok) { state.help = r.help; state.ai = r.ai; save(); if (loaded) { gate(); draw(); route(); } } drawApply();
+}
+function drawApply() { // the buttons on the Get ready page
+  const h = state.help, on = h && h.status !== "done";
+  for (const pack of ["ready", "apply"]) $("ask-" + pack).innerHTML = !joined()?.token ? `<a class="btn go" href="join.html">Join free to ask</a>` : !on ? `<button class="go" data-ask="${pack}">Ask for this pack</button>` : h.pack !== pack ? `<p>You've asked for the ${rupees(PACKS[h.pack].price)} pack. Reply to our email if you want this one instead.</p>` : h.status === "paid" ? "<p><b>You're in. We're working on it.</b></p>" : `<p><b>Request sent. We'll email you before you pay anything.</b></p><button data-cancel>Cancel my request</button>`;
+}
+$("v-get-ready").addEventListener("click", async e => {
+  const b = e.target.closest("[data-ask],[data-cancel]"); if (!b) return; $("gerr").textContent = ""; let r; const pack = b.dataset.ask;
+  await busy(b, pack ? "Sending…" : "Cancelling…", async () => { r = await trial(pack ? "help" : "nohelp", { token: joined()?.token, pack }); });
+  if (r.join) { remember(null); location.href = "join.html"; return; } if (!r.ok) return $("gerr").textContent = r.error || "Please try again.";
+  state.help = pack ? { pack, status: "new", t: "", c: "", u: "" } : null; save(); drawApply(); toast(pack ? "Request sent. We'll email you before you pay anything." : "Cancelled. You don't owe anything.");
+});
+drawJoin(); plan(); addEventListener("pageshow", e => { if (e.persisted) drawJoin(); });
 for (const a of $("menu").children) a.addEventListener("click", () => $("menu").hidePopover?.()); addEventListener("hashchange", () => morph(route)); route(); drawTracked();
 addEventListener("claude:export", e => { const g = groups(); e.detail.setRows("#results", ["open", "ask", "no"].flatMap(k => g[k].map(r => ({ Verdict: LABEL[k], Role: r.t, Company: r.c, Place: placeOf(r), Why: fit(r, state.me).why.map(w => w.t).join("; "), Link: r.u })))); });
 
 try {
   const direct = claudeAI ? [] : fetch("api/trial", { signal: AbortSignal.timeout(4000) }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => d.posts.slice()).catch(() => { directOk = false; return []; });
   const res = await fetch("jobs.json"); if (!res.ok) throw new Error(res.status);
-  const d = await res.json(), here = r => GULF_ON || r.n === "India"; roles = [...await direct, ...d.internships.filter(r => here(r) && (!r.e || r.e >= localDay()))]; pitches = d.pitches.filter(here).map(r => ({ ...r, pitch: true })); loaded = true;
+  const d = await res.json(), here = r => GULF_ON || r.n === "India"; everything = [...await direct, ...d.internships.filter(r => here(r) && (!r.e || r.e >= localDay()))]; pitches = d.pitches.filter(here).map(r => ({ ...r, pitch: true })); loaded = true; gate();
   if (state.seen) { const was = new Set(state.seen); fresh = new Set(roles.filter(r => !was.has(r.id)).map(r => r.id)); if (fresh.size) toast(`${fresh.size} new internship${fresh.size === 1 ? "" : "s"} since your last visit`); }
   state.seen = roles.map(r => r.id); save(); draw(); drawTracked(); route();
 } catch (e) { console.error(e); $("lead").textContent = $("v-count").textContent = "Today's internships didn't load. Please refresh the page."; }

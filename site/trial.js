@@ -7,7 +7,10 @@ export const POST = { pending: "Waiting for you", live: "Live", closed: "Closed"
 export const GULF_ON = false;
 export const KEEP_DAYS = 90;
 // Optional paid help. Nothing is paid on the site: the owner emails the student, and does the work by hand.
-export const HELP_PRICE = 499, HELP_A_WEEK = 5, HELP = { new: "Asked for help", emailed: "Waiting for payment", paid: "Paid, work to do", done: "Done" };
+// "week" is how many requests each package takes in any 7 days, because one person does the work.
+export const PACKS = { ready: { name: "Interview-ready pack", price: 499, week: 3 }, apply: { name: "Apply-for-me pack", price: 1999, week: 1 } }, APPLY_COUNT = 10, AI_DAYS = 30;
+export const rupees = n => "₹" + n.toLocaleString("en-IN");
+export const HELP = { new: "Asked for help", emailed: "Waiting for payment", paid: "Paid, work to do", done: "Done" };
 const DAY = 864e5, addDays = (d, n) => new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
 export const todayInIndia = (now = Date.now()) => new Date(now + 5.5 * 36e5).toISOString().slice(0, 10);
 const one = (v, n) => (typeof v === "string" ? v : "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -39,8 +42,9 @@ export function readNote(d) { // applying only needs a message: everything else 
   const note = many(d.note, 1500), error = note.length < 20 ? "Write a sentence or two to the company." : d.agree !== true ? "Please agree to share your details with this company." : "";
   return error ? { error } : { value: note };
 }
-export function readHelp(d) { // which internship the help is for
-  const v = { t: one(d.title, 90), c: one(d.company, 80), u: one(d.link, 300) ? web(d.link) : "" }; return v.t && v.c ? { value: JSON.stringify(v) } : { error: "Open the internship again, then ask for help." };
+export function readHelp(d) { // which package, and which internship if they asked from one
+  const pack = Object.hasOwn(PACKS, d.pack) ? d.pack : "", v = pack === "apply" ? { t: "", c: "", u: "" } : { t: one(d.title, 90), c: one(d.company, 80), u: one(d.link, 300) ? web(d.link) : "" };
+  return !pack ? { error: "Choose a package first." } : { pack, value: JSON.stringify(v) };
 }
 export const ANY = "Any field", WHERE = { any: "Anywhere in India", gulf: "India or the Gulf", remote: "My city, or from home", city: "My city only" }, JOIN_DAYS = 365;
 export function readStudent(d) {

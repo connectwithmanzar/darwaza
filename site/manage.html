@@ -5,7 +5,7 @@
 <form id="login" class="panel"><label>Password<input id="key" type="password" autocomplete="current-password"></label><p class="error" id="err" role="alert"></p><button class="go">Open</button></form>
 <div id="app" class="stack" hidden><div class="acts"><a class="btn" href="post.html" target="_blank">Add an internship</a><button id="fresh">Refresh</button><button id="out">Lock</button></div><div class="acts tabs"><button id="v-posts">Internships</button><button id="v-students">Students</button></div><p id="sum" role="status"></p><div id="find" class="grid" hidden><label>Search<input id="word" type="search" placeholder="Name, college, city or skill"></label><label>Field<select id="want"><option value="">All fields</option></select></label></div><div id="list" class="stack"></div></div>
 </main><script type="module">
-import { ANY, APPLICANT, FIELDS, HELP, HELP_PRICE, POST, suits, WHERE } from "./trial.js";
+import { ANY, APPLICANT, FIELDS, APPLY_COUNT, HELP, PACKS, POST, rupees, suits, WHERE } from "./trial.js";
 const $ = id => document.getElementById(id), esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), day = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 let key = sessionStorage.getItem("dk") || "", posts = [], people = [], students = [], opened = 0, matching = 0, view = "posts";
 async function call(act, data = {}) { let r; try { r = await (await fetch("api/trial", { method: "POST", headers: { "Content-Type": "application/json", "X-Admin-Key": key }, body: JSON.stringify({ act, data }) })).json(); } catch { r = { error: "Couldn't reach the server. Please try again." }; } if (r.error) throw new Error(r.error); return r; }
@@ -60,21 +60,29 @@ const tell = p => { const l = matches(p); return `<div class="stack intro"><p>${
  <div class="acts">${groups(l).map((g, i) => `<a class="btn go" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&bcc=${q(g.map(s => s.email).join(","))}&su=${q(newsTitle(p))}&body=${q(news(p))}`)}">Open in Gmail${l.length > GROUP ? ` (${i * GROUP + 1} to ${i * GROUP + g.length})` : ""}</a>`).join("")}<button data-copy="1">Copy message</button><button data-emails="${p.id}">Copy email addresses</button></div></div>`; };
 // Paid help: the student hears from you before paying, and pays you directly.
 const wants = s => { try { return s.helpstatus ? JSON.parse(s.help) : null; } catch { return null; } };
-const offer = (s, h) => `Hello ${s.name},
+const packOf = s => PACKS[s.pack] || PACKS.ready, forWhat = h => h.t ? `the ${h.t}${/intern/i.test(h.t) ? "" : " internship"} at ${h.c}` : "";
+const offer = (s, h) => { const p = packOf(s), all = s.pack === "apply", cv = s.cv ? "" : " with your CV attached"; return `Hello ${s.name},
 
-Thank you for asking for help with the ${h.t}${/intern/i.test(h.t) ? "" : " internship"} at ${h.c}.
+Thank you for asking ${all ? "us to help you apply" : `for help${h.t ? ` with ${forWhat(h)}` : ""}`}.
 
-For ₹${HELP_PRICE}, once, you get:
-- your CV rewritten for this internship
+For ${rupees(p.price)}, once, you get:
+${all ? `- ${APPLY_COUNT} internships picked for you by a person
+- ${APPLY_COUNT} personal applications, ready within 7 days
+- an email or LinkedIn message for each one, and who to send it to when I can find them
+- your CV rewritten for the one you want most` : `- your CV rewritten for ${h.t ? "this" : "one"} internship`}
 - a list of what to fix on your LinkedIn profile
-- a 30-minute practice interview, with written feedback
+- all internships on First Break that pay ₹15,000 or more a month, for 30 days
+- messages written by AI on First Break, for 30 days
+- 5 likely interview questions, with written feedback on your answers
 
-If you'd like to go ahead, pay ₹${HELP_PRICE} by UPI to [ADD YOUR UPI ID] and reply to this email${s.cv ? "" : " with your CV attached"}. Tell me two times that suit you for the interview.
+If you'd like to go ahead, pay ${rupees(p.price)} by UPI to [ADD YOUR UPI ID] and reply to this email${cv}.${all ? " Tell me the kind of work, cities and companies you want, and anything you don't want." : h.t ? "" : " Tell me which internship you want your CV written for."}
+${all ? `
+You approve every application before it goes out. I send the ones that don't need a login. For the rest, I get it ready and you press send. I'll never ask for your passwords.
+` : ""}
+${all ? `If I prepare fewer than ${APPLY_COUNT}, I'll give back ${rupees(200)} for each one missing.` : "If you're not happy with your CV, I'll give your money back."} You're paying for my work, not for an internship, so I can't promise a reply, an interview or an offer. Applying yourself is always free. If you've changed your mind, just ignore this email.
 
-If you're not happy with your CV, I'll give your money back. I can't promise an interview or an offer, and applying is always free. If you've changed your mind, just ignore this email.
-
-First Break`;
-const helpRow = s => { const h = wants(s); return h ? `<div class="warn stack"><p><b>${HELP[s.helpstatus]}:</b> ${h.u ? `<a href="${esc(h.u)}" target="_blank" rel="noopener noreferrer">${esc(h.t)}</a>` : esc(h.t)} at ${esc(h.c)} · ${day(s.helped)}</p><div class="acts"><a class="btn go" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&to=${q(s.email)}&su=${q(`Help with your ${h.t} application`)}&body=${q(offer(s, h))}`)}">Open the offer in Gmail</a><select data-help="${s.id}" aria-label="Help for ${esc(s.name)}">${Object.entries(HELP).map(([k, v]) => `<option value="${k}"${k === s.helpstatus ? " selected" : ""}>${v}</option>`).join("")}</select></div></div>` : ""; };
+First Break`; };
+const helpRow = s => { const h = wants(s); return h ? `<div class="warn stack"><p><b>${HELP[s.helpstatus]}, ${rupees(packOf(s).price)}:</b> ${!h.t ? packOf(s).name : `${h.u ? `<a href="${esc(h.u)}" target="_blank" rel="noopener noreferrer">${esc(h.t)}</a>` : esc(h.t)} at ${esc(h.c)}`} · ${day(s.helped)}${s.aiuntil > new Date().toISOString() ? ` · Unlocked until ${day(s.aiuntil)}` : ""}</p><div class="acts"><a class="btn go" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&to=${q(s.email)}&su=${q(h.t ? `Help with your ${h.t} application` : `Your ${packOf(s).name}`)}&body=${q(offer(s, h))}`)}">Open the offer in Gmail</a><select data-help="${s.id}" aria-label="Help for ${esc(s.name)}">${Object.entries(HELP).map(([k, v]) => `<option value="${k}"${k === s.helpstatus ? " selected" : ""}>${v}</option>`).join("")}</select></div></div>` : ""; };
 const student = s => `<div class="panel"><h3>${esc(s.name)}</h3>${helpRow(s)}<p>Wants ${esc(s.field === ANY ? "any field" : s.field)} · ${esc(WHERE[s.place] || "")}</p><p>${esc(study(s))}, graduating in ${esc(s.grad)} · ${esc(place(s))}</p>${s.skills ? `<p><b>Skills:</b> ${esc(s.skills)}</p>` : ""}<p class="soft small">${esc(s.email)}${s.phone ? ` · ${esc(s.phone)}` : ""} · Joined ${day(s.created)}</p>${links(s)}
  <div class="acts">${s.cv ? `<button data-cv="${s.id}" data-of="student">Download CV</button>` : ""}<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&to=${q(s.email)}`)}">Email in Gmail</a>${s.phone ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${s.phone.replace(/\D/g, "")}?text=${q(`Hi ${s.name}, this is First Break. You joined to hear about internships.`)}">Message on WhatsApp</a>` : ""}<button class="bad" data-delete="student" data-id="${s.id}">Delete</button></div></div>`;
 const active = s => !!s.helpstatus && s.helpstatus !== "done";

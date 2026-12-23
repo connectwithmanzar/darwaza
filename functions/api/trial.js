@@ -1,9 +1,9 @@
 // Cloudflare Pages Function for internships posted on First Break. Needs a D1 database bound as DB and a secret called ADMIN_KEY.
 // A CV is sent on its own after joining, as plain text to ?cv, so a slow upload can never lose the sign-up.
-// GET lists approved posts. POST {act, ...}: "post", "join", "me", "leave", "apply" and "withdraw", "help" and "nohelp" are public; everything else needs the admin password.
-import { APPLICANT, CV_TEXT, HELP, HELP_A_WEEK, isPdf, JOIN_DAYS, KEEP_DAYS, POST, readHelp, readNote, readPost, readStudent, toRole, todayInIndia, warnings } from "../../site/trial.js";
+// GET lists approved posts. POST {act, ...}: "post", "join", "me", "leave", "apply" and "withdraw", "help", "nohelp" and "plan" are public; everything else needs the admin password.
+import { AI_DAYS, APPLICANT, CV_TEXT, HELP, isPdf, JOIN_DAYS, KEEP_DAYS, PACKS, POST, readHelp, readNote, readPost, readStudent, toRole, todayInIndia, warnings } from "../../site/trial.js";
 const reply = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-const ready = new WeakSet(), ADDED = { applicants: ["city", "country", "college", "github", "linkedin"], students: ["github", "link", "help", "helped", "helpstatus"] };   // boxes added after the first people used them
+const ready = new WeakSet(), ADDED = { applicants: ["city", "country", "college", "github", "linkedin"], students: ["github", "link", "help", "helped", "helpstatus", "pack", "aiuntil"] };   // boxes added after the first people used them
 const COPIED = ["name", "email", "phone", "city", "country", "college", "course", "grad", "github", "linkedin", "link"];   // from a student to each application
 const NO_ORPHANS = "DELETE FROM cvs WHERE applicant NOT IN (SELECT id FROM applicants)", NO_STUDENT_ORPHANS = "DELETE FROM student_cvs WHERE student NOT IN (SELECT id FROM students)", MAX_CVS = 300, CV_COUNT = "SELECT (SELECT COUNT(*) FROM cvs) + (SELECT COUNT(*) FROM student_cvs) AS n";   // 300 full-size CVs fit in the free 500 MB
 async function tables(DB) {
@@ -41,7 +41,7 @@ export async function onRequestGet({ env }) {
   } catch (e) { console.error("trial list failed", e?.message); return reply({ posts: [] }); }
 }
 
-const LIMIT = { post: 10, apply: 150, withdraw: 40, join: 150, leave: 40, me: 150, help: 40, nohelp: 40 };   // public actions, per network per hour. A whole class can share one network
+const LIMIT = { post: 10, apply: 150, withdraw: 40, join: 150, leave: 40, me: 150, help: 40, nohelp: 40, plan: 300 };   // public actions, per network per hour. A whole class can share one network
 async function saveCv(request, DB) { // the secret token from joining proves whose CV this is
   try {
     const k = slot("cv", request.headers.get("CF-Connecting-IP") || "unknown"); if (await count(k) >= 40) return reply({ error: "Too many tries from your network. Please wait an hour." }, 429);
@@ -101,13 +101,17 @@ export async function onRequestPost({ request, env }) {
       const token = crypto.randomUUID(), t = now(), done = await DB.prepare(`INSERT INTO students (created, updated, token, ${keys.join(", ")}) VALUES (?, ?, ?, ${keys.map(() => "?").join(", ")}) ON CONFLICT(email) DO NOTHING`).bind(t, t, await hash(token), ...Object.values(v)).run();
       return done.meta.changes ? reply({ ok: true, token }) : reply({ error: "This email has already joined.", taken: true }, 409);
     }
+    if (b.act === "plan") { // what this student asked for, and whether AI messages are open to them
+      const me = await DB.prepare("SELECT help, helpstatus, pack, aiuntil FROM students WHERE token = ?").bind(await hash(String(d.token || ""))).first(); if (!me) return reply({ error: "Join free first.", join: true }, 401);
+      return reply({ ok: true, ai: me.aiuntil || "", help: me.helpstatus ? { ...JSON.parse(me.help), pack: me.pack || "ready", status: me.helpstatus } : null });
+    }
     if (b.act === "help" || b.act === "nohelp") { // optional paid help with one internship. No money moves here
       const me = await DB.prepare("SELECT id, helpstatus FROM students WHERE token = ?").bind(await hash(String(d.token || ""))).first(); if (!me) return reply({ error: "Join free first, then ask for help.", join: true }, 401);
       if (b.act === "nohelp") { if (me.helpstatus === "paid") return reply({ error: "You've already paid, so please reply to our email to cancel." }, 409); await DB.prepare("UPDATE students SET help = '', helped = '', helpstatus = '' WHERE id = ? AND helpstatus IN ('new', 'emailed')").bind(me.id).run(); return reply({ ok: true }); }
       if (me.helpstatus && me.helpstatus !== "done") return reply({ error: "You've already asked for help. We'll email you." }, 409);
-      const { value, error } = readHelp(d); if (error) return reply({ error }, 400);
-      const done = await DB.prepare("UPDATE students SET help = ?, helped = ?, helpstatus = 'new' WHERE id = ? AND (SELECT COUNT(*) FROM students WHERE helped > ?) < ?").bind(value, now(), me.id, ago(7), HELP_A_WEEK).run();   // one person does this work, so places are limited
-      return done.meta.changes ? reply({ ok: true }) : reply({ error: `All ${HELP_A_WEEK} places for this week are taken. Please try again in a few days.` }, 409);
+      const { value, pack, error } = readHelp(d); if (error) return reply({ error }, 400);
+      const done = await DB.prepare("UPDATE students SET help = ?, helped = ?, pack = ?, helpstatus = 'new' WHERE id = ? AND (SELECT COUNT(*) FROM students WHERE helped > ? AND COALESCE(pack, 'ready') = ?) < ?").bind(value, now(), pack, me.id, ago(7), pack, PACKS[pack].week).run();   // one person does this work, so places are limited
+      return done.meta.changes ? reply({ ok: true }) : reply({ error: "This package is full for this week. Please try again in a few days." }, 409);
     }
     if (b.act === "leave") {
       await DB.batch([DB.prepare("DELETE FROM students WHERE token = ?").bind(await hash(String(d.token || ""))), DB.prepare(NO_STUDENT_ORPHANS)]); return reply({ ok: true });
@@ -123,12 +127,15 @@ export async function onRequestPost({ request, env }) {
     const id = +d.id || 0;
     if (b.act === "list") {
       await tidy(DB); const posts = (await DB.prepare("SELECT * FROM posts ORDER BY id DESC LIMIT 300").all()).results, people = (await DB.prepare("SELECT id, post, status, created, name, email, phone, city, country, college, course, grad, github, linkedin, link, note, EXISTS(SELECT 1 FROM cvs WHERE applicant = applicants.id) AS cv FROM applicants ORDER BY id DESC LIMIT 2000").all()).results;
-      return reply({ posts: posts.map(p => ({ ...p, warnings: warnings(p) })), people, students: (await DB.prepare("SELECT id, created, updated, name, email, phone, city, country, college, course, grad, linkedin, github, link, field, place, skills, help, helped, helpstatus, EXISTS(SELECT 1 FROM student_cvs WHERE student = students.id) AS cv FROM students ORDER BY id DESC").all()).results });
+      return reply({ posts: posts.map(p => ({ ...p, warnings: warnings(p) })), people, students: (await DB.prepare("SELECT id, created, updated, name, email, phone, city, country, college, course, grad, linkedin, github, link, field, place, skills, help, helped, helpstatus, pack, aiuntil, EXISTS(SELECT 1 FROM student_cvs WHERE student = students.id) AS cv FROM students ORDER BY id DESC").all()).results });
     }
     if (b.act === "get-cv") { const cv = await DB.prepare(d.of === "student" ? "SELECT data FROM student_cvs WHERE student = ?" : "SELECT data FROM cvs WHERE applicant = ?").bind(id).first(); return cv ? reply({ pdf: cv.data }) : reply({ error: "This CV is no longer here." }, 404); }
     if (b.act === "set-post" && Object.hasOwn(POST, d.status)) await DB.prepare("UPDATE posts SET status = ? WHERE id = ?").bind(d.status, id).run();
     else if (b.act === "set-person" && Object.hasOwn(APPLICANT, d.status)) await DB.prepare("UPDATE applicants SET status = ? WHERE id = ?").bind(d.status, id).run();
-    else if (b.act === "set-help" && Object.hasOwn(HELP, d.status)) await DB.prepare("UPDATE students SET helpstatus = ? WHERE id = ? AND helpstatus != ''").bind(d.status, id).run();
+    else if (b.act === "set-help" && Object.hasOwn(HELP, d.status)) { // paying opens AI messages for a while. Undoing "paid" closes them, and marking the work done leaves them open
+      const till = d.status === "paid" ? "CASE WHEN helpstatus IN ('paid', 'done') THEN aiuntil ELSE ? END" : d.status === "done" ? "aiuntil" : "CASE WHEN helpstatus = 'paid' THEN '' ELSE aiuntil END";
+      await DB.prepare(`UPDATE students SET aiuntil = ${till}, helpstatus = ? WHERE id = ? AND helpstatus != ''`).bind(...(d.status === "paid" ? [ago(-AI_DAYS)] : []), d.status, id).run();
+    }
     else if (b.act === "delete-person") await DB.batch([DB.prepare("DELETE FROM applicants WHERE id = ?").bind(id), DB.prepare(NO_ORPHANS)]);
     else if (b.act === "delete-student") await DB.batch([DB.prepare("DELETE FROM students WHERE id = ?").bind(id), DB.prepare(NO_STUDENT_ORPHANS)]);
     else if (b.act === "delete-post") await DB.batch([DB.prepare("DELETE FROM applicants WHERE post = ?").bind(id), DB.prepare(NO_ORPHANS), DB.prepare("DELETE FROM posts WHERE id = ?").bind(id)]);

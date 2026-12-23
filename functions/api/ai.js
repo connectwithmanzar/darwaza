@@ -2,6 +2,12 @@
 // Prompts live on the server, so this endpoint cannot be used as a general free chatbot.
 import { TASKS, USABLE, parse } from "../../site/prompts.js";
 const reply = (body, status = 200, more = {}) => Response.json(body, { status, headers: { "Cache-Control": "no-store", ...more } });
+// Messages come with a paid package, so the server checks that before writing one. Hiding the button would not be enough.
+async function paid(DB, token) {
+  if (!DB || typeof token !== "string" || !token) return false;
+  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))].map(b => b.toString(16).padStart(2, "0")).join("");
+  try { return !!await DB.prepare("SELECT 1 AS y FROM students WHERE token = ? AND aiuntil > ?").bind(h, new Date().toISOString()).first(); } catch { return false; }
+}
 const PER_HOUR = 40;   // a whole campus can share one address, so this is not per student
 // The small model costs far less of the free allowance. Choosing internships needs better judgement, so the strong model goes first there.
 const SMALL = ["@cf/meta/llama-3.1-8b-instruct-fp8-fast", {}], STRONG = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", {}];
@@ -23,6 +29,8 @@ export async function onRequestPost({ request, env }) {
   if (used >= PER_HOUR) return reply({ error: "slow_down" }, 429);
   await caches.default.put(key, new Response(String(used + 1), { headers: { "Cache-Control": "max-age=3600" } }));
 
+  if (body.task === "kit" && !await paid(env.DB, body.token)) return reply({ error: "locked" }, 402);
+
   const missed = [];   // which models failed and roughly why, for the AI check page
   const messages = [{ role: "user", content: TASKS[body.task](body.data) }];
   for (const [model, extra] of body.task === "picks" ? [STRONG, SMALL] : [SMALL, STRONG]) {
@@ -33,7 +41,7 @@ export async function onRequestPost({ request, env }) {
       const r = out.response ?? out.choices?.[0]?.message?.content, got = typeof r === "object" && r ? r : parse(String(r));
       if (USABLE[body.task](got)) return reply(got, 200, { "X-AI-Model": model, "X-AI-Missed": missed.join(",") });
     } catch {}
-    console.error("ai reply unusable", body.task, model);; missed.push("unreadable");   // never logs the reply, it can hold student data
+    console.error("ai reply unusable", body.task, model); missed.push("unreadable");   // never logs the reply, it can hold student data
   }
   return reply({ error: "ai_unavailable" }, 503);
 }

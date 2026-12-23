@@ -1,5 +1,5 @@
 import assert from "node:assert"; import test from "node:test";
-import { fakeD1 } from "./d1_stub.mjs"; import { onRequestGet, onRequestPost } from "../functions/api/trial.js"; import { CV_TEXT, readPost, readStudent, splitCourse, suits, todayInIndia, web } from "../site/trial.js"; import { fit } from "../site/fit.js"; import { candidates } from "../site/match.js";
+import { fakeD1 } from "./d1_stub.mjs"; import { onRequestGet, onRequestPost } from "../functions/api/trial.js"; import { onRequestPost as aiPost } from "../functions/api/ai.js"; import { CV_TEXT, PACKS, readPost, readStudent, splitCourse, suits, todayInIndia, web } from "../site/trial.js"; import { fit } from "../site/fit.js"; import { candidates } from "../site/match.js";
 const store = new Map(); globalThis.caches = { default: { match: async k => store.get(k.url)?.clone(), put: async (k, v) => void store.set(k.url, v) } };
 const soon = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10), KEY = "test-only-key-1234";
 const JOB = { company: "Asha Foods", website: "ashafoods.example.com", title: "Marketing Intern", field: "Marketing", city: "Pune", remote: false, stipend: "8000", months: "3", openings: "2", closes: soon, work: "- Plan weekly Instagram posts\n- Write product descriptions", who: "Any bachelor's student", skills: "Canva, Writing", contact: "Ravi Test", email: "ravi@ashafoods.example.com", nofee: true };
@@ -91,15 +91,24 @@ test("which students fit a post", () => {
   assert.ok(suits(post, s)); assert.ok(suits(post, { ...s, field: "Any field" })); assert.ok(!suits(post, { ...s, field: "Finance" })); assert.ok(!suits(post, { ...s, city: "Pune" })); assert.ok(suits(post, { ...s, city: "Pune", place: "any" }));
   assert.ok(!suits(post, { ...s, city: "Pune", place: "remote" })); assert.ok(suits({ ...post, remote: 1 }, { ...s, city: "Pune", place: "remote" })); assert.ok(!suits({ field: "Marketing", city: "", remote: 1 }, s));
 });
-test("paid help: only for joined students, one at a time, five a week, and private", async () => {
-  const t = setup(), ask = (token, o = {}) => t.send("help", { token, title: "Marketing Intern", company: "Asha Foods", link: "https://a.example.com/x", ...o }), all = async () => (await t.send("list", {}, { key: KEY })).students;
-  assert.equal((await ask("guess")).status, 401); const tokens = []; for (let i = 0; i < 6; i++) tokens.push((await t.send("join", { ...JOIN, email: `h${i}@example.com` })).token);
-  assert.equal((await ask(tokens[0], { title: "" })).status, 400); assert.ok((await ask(tokens[0], { link: "javascript:alert(1)" })).ok); assert.equal((await ask(tokens[0])).status, 409);
-  let one = (await all()).find(s => s.email === "h0@example.com"); assert.equal(one.helpstatus, "new"); assert.equal(JSON.parse(one.help).u, "");
-  for (let i = 1; i < 5; i++) assert.ok((await ask(tokens[i])).ok); assert.match((await ask(tokens[5])).error, /places/); assert.ok((await t.send("nohelp", { token: tokens[4] })).ok); assert.ok((await ask(tokens[5])).ok);
+test("paid packages: only for joined students, one at a time, limited each week, and private", async () => {
+  const t = setup(), ask = (token, o = {}) => t.send("help", { token, pack: "ready", title: "Marketing Intern", company: "Asha Foods", link: "https://a.example.com/x", ...o }), all = async () => (await t.send("list", {}, { key: KEY })).students, W = PACKS.ready.week;
+  assert.equal((await ask("guess")).status, 401); const k = []; for (let i = 0; i < W + 3; i++) k.push((await t.send("join", { ...JOIN, email: `h${i}@example.com` })).token);
+  assert.equal((await ask(k[0], { pack: "constructor" })).status, 400); assert.ok((await ask(k[0], { link: "javascript:alert(1)" })).ok); assert.equal((await ask(k[0])).status, 409);
+  let one = (await all()).find(s => s.email === "h0@example.com"); assert.equal(one.helpstatus, "new"); assert.equal(JSON.parse(one.help).u, ""); assert.equal((await t.send("plan", { token: k[0] })).help.pack, "ready");
+  for (let i = 1; i < W; i++) assert.ok((await ask(k[i])).ok); assert.match((await ask(k[W])).error, /full/); assert.ok((await ask(k[W + 1], { pack: "apply", title: "", company: "" })).ok, "each package has its own places"); assert.match((await ask(k[W + 2], { pack: "apply" })).error, /full/);
+  assert.ok((await t.send("nohelp", { token: k[1] })).ok); assert.ok((await ask(k[W])).ok); assert.equal((await t.send("plan", { token: k[1] })).help, null); assert.equal((await t.send("plan", { token: "guess" })).status, 401);
   assert.equal((await t.send("set-help", { id: one.id, status: "paid" })).status, 401); assert.equal((await t.send("set-help", { id: one.id, status: "x" }, { key: KEY })).status, 400);
-  await t.send("set-help", { id: one.id, status: "paid" }, { key: KEY }); assert.equal((await t.send("nohelp", { token: tokens[0] })).status, 409);
-  await t.send("set-help", { id: 5, status: "paid" }, { key: KEY }); assert.equal((await all()).find(s => s.id === 5).helpstatus, "");
-  await t.send("join", { ...JOIN, token: tokens[0], email: "h0@example.com", city: "Delhi" }); one = (await all()).find(s => s.id === one.id); assert.equal(one.helpstatus, "paid"); assert.ok(!("help" in (await t.send("me", { token: tokens[0] })).me));
-  await t.send("leave", { token: tokens[0] }); assert.ok(!(await all()).some(s => s.id === one.id));
+  await t.send("set-help", { id: one.id, status: "paid" }, { key: KEY }); assert.equal((await t.send("nohelp", { token: k[0] })).status, 409);
+  await t.send("set-help", { id: 2, status: "paid" }, { key: KEY }); assert.equal((await all()).find(s => s.id === 2).helpstatus, "");
+  await t.send("join", { ...JOIN, token: k[0], email: "h0@example.com", city: "Delhi" }); one = (await all()).find(s => s.id === one.id); assert.equal(one.helpstatus, "paid"); assert.ok(!("help" in (await t.send("me", { token: k[0] })).me));
+  await t.send("leave", { token: k[0] }); assert.ok(!(await all()).some(s => s.id === one.id));
+});
+test("AI messages are written only for students who paid", async () => {
+  const t = setup(), kit = { message: "Hello", project: { title: "x", steps: ["a"] }, questions: ["q"], gap: "g" }; let calls = 0; t.env.AI = { run: async () => { calls++; return { response: JSON.stringify(kit) }; } };
+  const write = async token => (await aiPost({ env: t.env, request: new Request("https://d.test/api/ai", { method: "POST", headers: { Origin: "https://d.test", "CF-Connecting-IP": "7" }, body: JSON.stringify({ task: "kit", data: { role: "Intern", company: "A" }, token }) }) })).status;
+  assert.equal(await write("x"), 402); const { token } = await t.send("join", JOIN), set = status => t.send("set-help", { id: 1, status }, { key: KEY }), till = async () => (await t.send("plan", { token })).ai;
+  assert.equal(await write(undefined), 402); assert.equal(await write(token), 402); await set("paid"); assert.equal(await write(token), 402, "nothing was asked for, so nothing can be paid"); await t.send("help", { token, pack: "apply" }); assert.equal(await write(token), 402); assert.equal(calls, 0);
+  await set("paid"); assert.equal(await write(token), 200); const first = await till(); await set("done"); assert.equal(await write(token), 200); await set("paid"); assert.equal(await till(), first, "changing the status again must not add days");
+  await set("emailed"); assert.equal(await write(token), 402); await set("paid"); t.env.DB.raw.prepare("UPDATE students SET aiuntil = '2020-01-01'").run(); assert.equal(await write(token), 402);
 });
