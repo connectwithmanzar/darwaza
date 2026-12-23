@@ -78,7 +78,7 @@ function inPlace(r, w = state.me.where) {
   if (w === "Remote") return r.r;
   return r.n === w || r.city.startsWith(w);
 }
-const HIGH = 15000, high = r => { const p = r.x?.pay?.amt || "", n = /₹.*a month/.test(p) && p.match(/\d[\d,]*/); return !!n && +n[0].replace(/,/g, "") >= HIGH; };   // the lowest pay in the post counts, so a range can't mislead
+const HIGH = 10000, high = r => { const p = r.x?.pay?.amt || "", n = /₹.*a month/.test(p) && p.match(/\d[\d,]*/); return !!n && +n[0].replace(/,/g, "") >= HIGH; };   // the lowest pay in the post counts, so a range can't mislead
 // The best-paid internships come with a package. Ones companies post here stay open to everyone, because those companies want applicants.
 const locked = r => high(r) && r.s !== "darwaza" && !canWrite();
 function gate() { roles = everything.filter(r => !locked(r)); const n = everything.filter(locked).length; for (const id of ["v-high", "m-high"]) { $(id).hidden = !n; $(id).querySelector("b").textContent = n; } if (!canWrite()) $("high-only").checked = false; $("high-only").parentElement.hidden = !canWrite(); }
@@ -310,7 +310,7 @@ function helpBox(r) {
   const h = state.help, on = h && h.status !== "done"; if (on && !isFor(h, r)) return "";
   if (on) return h.status === "paid" ? `<div class="panel stack help"><h3>We're helping you with this one</h3><p>We'll email you when your CV is ready. You can write messages with AI in the meantime.</p></div>`
     : `<div class="panel stack help"><h3>You asked for help with this one</h3><p>We'll email ${esc(joined().form?.email || "you")} to confirm. You haven't paid anything.</p><p class="tag" id="herr" role="alert"></p><div class="acts"><button id="no-help">Cancel my request</button></div></div>`;
-  return `<details class="panel help"><summary>Want help winning this one? ${rupees(PACKS.ready.price)}, optional</summary><div class="stack"><ul class="plain"><li>Your CV rewritten for this internship</li><li>What to fix on your LinkedIn profile</li><li>All internships paying ₹15,000+ a month, for 30 days</li><li>Messages written by AI for any internship, for 30 days</li><li>5 likely interview questions, with written feedback on your answers</li></ul>
+  return `<details class="panel help"><summary>Want help winning this one? ${rupees(PACKS.ready.price)}, optional</summary><div class="stack"><ul class="plain"><li>Your CV rewritten for this internship</li><li>What to fix on your LinkedIn profile</li><li>All internships paying ₹10,000+ a month, for 30 days</li><li>Messages written by AI for any internship, for 30 days</li><li>5 likely interview questions, with written feedback on your answers</li></ul>
    <p><b>Pay nothing now.</b> We email you first, and you pay by UPI if you still want it. If you're not happy with your CV, you get your money back.</p><p class="tag" id="herr" role="alert"></p><button class="sun big" id="ask-help">Ask for help</button>
    <p>Short on time? <a href="#get-ready" data-shut>We can apply to 10 a week for you</a>.</p>
    <p class="soft small">Applying yourself is always free. Paying doesn't change your chances with a company, and we can't promise an interview. We'll use the details and any CV you joined with.</p></div></details>`;
@@ -427,7 +427,7 @@ function route() {
   let h = location.hash.slice(1); if (h === "picks" && !member()) { history.replaceState(null, "", "#find"); h = "find"; } if (h === "picks" && loaded && !picking && !savedPicks().length && state.picks?.list.length !== 0) { history.replaceState(null, "", "#find"); h = "find"; }
   const v = VIEWS.includes(h) ? h : /^role-dw\d/.test(h) ? "apply-here" : "find";
   for (const s of VIEWS) { $("v-" + s).hidden = s !== v; const a = document.querySelector(`nav a[href="#${s}"]`); if (a) (v === "picks" ? s === "find" : s === v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); }
-  if (h.startsWith("role-")) { if (!loaded) return; const r = find(h.slice(5)); if (!r && everything.some(r => r.id === h.slice(5) && locked(r))) { location.hash = "get-ready"; return toast("That one pays ₹15,000+ a month, so it comes with a package."); } r ? openRole(r) : toast("That internship is no longer listed. Here are today's."); }
+  if (h.startsWith("role-")) { if (!loaded) return; const r = find(h.slice(5)); if (!r && everything.some(r => r.id === h.slice(5) && locked(r))) { location.hash = "get-ready"; return toast("That one pays ₹10,000+ a month, so it comes with a package."); } r ? openRole(r) : toast("That internship is no longer listed. Here are today's."); }
   else scrollTo(0, 0);
   if (v === "picks" && !picking) drawPicks();
 }
