@@ -1,9 +1,10 @@
 // Cloudflare Pages Function for internships posted on Darwaza. Needs a D1 database bound as DB and a secret called ADMIN_KEY.
-// A CV is sent on its own after the application, as plain text to ?cv, so a slow upload can never lose the application.
-// GET lists approved posts. POST {act, ...}: "post", "apply", "withdraw", "join" and "leave" are public; everything else needs the admin password.
-import { APPLICANT, CV_TEXT, isPdf, JOIN_DAYS, KEEP_DAYS, POST, readApplication, readPost, readStudent, toRole, todayInIndia, warnings } from "../../site/trial.js";
+// A CV is sent on its own after joining, as plain text to ?cv, so a slow upload can never lose the sign-up.
+// GET lists approved posts. POST {act, ...}: "post", "join", "me", "leave", "apply" and "withdraw" are public; everything else needs the admin password.
+import { APPLICANT, CV_TEXT, isPdf, JOIN_DAYS, KEEP_DAYS, POST, readNote, readPost, readStudent, toRole, todayInIndia, warnings } from "../../site/trial.js";
 const reply = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-const ready = new WeakSet(), ADDED = ["city", "country", "college", "github", "linkedin"];   // boxes added after the first applicants
+const ready = new WeakSet(), ADDED = { applicants: ["city", "country", "college", "github", "linkedin"], students: ["github", "link"] };   // boxes added after the first people used them
+const COPIED = ["name", "email", "phone", "city", "country", "college", "course", "grad", "github", "linkedin", "link"];   // from a student to each application
 const NO_ORPHANS = "DELETE FROM cvs WHERE applicant NOT IN (SELECT id FROM applicants)", NO_STUDENT_ORPHANS = "DELETE FROM student_cvs WHERE student NOT IN (SELECT id FROM students)", MAX_CVS = 300, CV_COUNT = "SELECT (SELECT COUNT(*) FROM cvs) + (SELECT COUNT(*) FROM student_cvs) AS n";   // 300 full-size CVs fit in the free 500 MB
 async function tables(DB) {
   if (ready.has(DB)) return;
@@ -14,9 +15,10 @@ async function tables(DB) {
     DB.prepare("CREATE TABLE IF NOT EXISTS students (id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT NOT NULL, updated TEXT NOT NULL, token TEXT NOT NULL, name TEXT, email TEXT UNIQUE, phone TEXT, city TEXT, country TEXT, college TEXT, course TEXT, grad TEXT, linkedin TEXT, field TEXT, place TEXT, skills TEXT)"),
     DB.prepare("CREATE TABLE IF NOT EXISTS student_cvs (student INTEGER PRIMARY KEY, data TEXT NOT NULL)"),
   ]);
-  const has = async () => (await DB.prepare("PRAGMA table_info(applicants)").all()).results.map(r => r.name);
-  const old = await has();
-  for (const c of ADDED) if (!old.includes(c)) try { await DB.prepare(`ALTER TABLE applicants ADD COLUMN ${c} TEXT`).run(); } catch (e) { if (!(await has()).includes(c)) throw e; }   // two visitors can arrive at once
+  for (const [t, columns] of Object.entries(ADDED)) {
+    const has = async () => (await DB.prepare(`PRAGMA table_info(${t})`).all()).results.map(r => r.name), old = await has();
+    for (const c of columns) if (!old.includes(c)) try { await DB.prepare(`ALTER TABLE ${t} ADD COLUMN ${c} TEXT`).run(); } catch (e) { if (!(await has()).includes(c)) throw e; }   // two visitors can arrive at once
+  }
   ready.add(DB);
 }
 const now = () => new Date().toISOString(), ago = n => new Date(Date.now() - n * 864e5).toISOString();
@@ -39,17 +41,16 @@ export async function onRequestGet({ env }) {
   } catch (e) { console.error("trial list failed", e?.message); return reply({ posts: [] }); }
 }
 
-const LIMIT = { post: 10, apply: 40, withdraw: 40, join: 40, leave: 40 };   // public actions, per network per hour
-async function saveCv(request, DB) { // the secret token from the application proves whose CV this is
+const LIMIT = { post: 10, apply: 150, withdraw: 40, join: 150, leave: 40, me: 150 };   // public actions, per network per hour. A whole class can share one network
+async function saveCv(request, DB) { // the secret token from joining proves whose CV this is
   try {
     const k = slot("cv", request.headers.get("CF-Connecting-IP") || "unknown"); if (await count(k) >= 40) return reply({ error: "Too many tries from your network. Please wait an hour." }, 429);
     await add(k); if (+request.headers.get("Content-Length") > CV_TEXT) return reply({ error: "Your CV must be a PDF of 1 MB or less." }, 413);
     const text = await request.text(); if (!isPdf(text)) return reply({ error: "Your CV must be a PDF of 1 MB or less." }, 400);
-    const [people, box, key] = new URL(request.url).searchParams.get("cv") === "student" ? ["students", "student_cvs", "student"] : ["applicants", "cvs", "applicant"];
-    await tables(DB); const who = await DB.prepare(`SELECT id FROM ${people} WHERE token = ?`).bind(await hash(request.headers.get("X-Token") || "")).first();
-    if (!who) return reply({ error: "We couldn't find your details. Please send the form again." }, 404);
-    if (!await DB.prepare(`SELECT 1 AS y FROM ${box} WHERE ${key} = ?`).bind(who.id).first() && (await DB.prepare(CV_COUNT).first()).n >= MAX_CVS) return reply({ error: "We can't take more CVs right now." }, 507);
-    await DB.prepare(`INSERT INTO ${box} (${key}, data) VALUES (?, ?) ON CONFLICT(${key}) DO UPDATE SET data = excluded.data`).bind(who.id, text).run();
+    await tables(DB); const who = await DB.prepare("SELECT id FROM students WHERE token = ?").bind(await hash(request.headers.get("X-Token") || "")).first();
+    if (!who) return reply({ error: "We couldn't find your details. Please join again." }, 404);
+    if (!await DB.prepare("SELECT 1 AS y FROM student_cvs WHERE student = ?").bind(who.id).first() && (await DB.prepare(CV_COUNT).first()).n >= MAX_CVS) return reply({ error: "We can't take more CVs right now." }, 507);
+    await DB.prepare("INSERT INTO student_cvs (student, data) VALUES (?, ?) ON CONFLICT(student) DO UPDATE SET data = excluded.data").bind(who.id, text).run();
     return reply({ ok: true });
   } catch (e) { console.error("cv failed", e?.message); return reply({ error: "Something went wrong on our side. Please try again." }, 500); }
 }
@@ -73,24 +74,32 @@ export async function onRequestPost({ request, env }) {
       const keys = Object.keys(v); await DB.prepare(`INSERT INTO posts (status, created, ${keys.join(", ")}) VALUES ('pending', ?, ${keys.map(() => "?").join(", ")})`).bind(now(), ...Object.values(v)).run();   // column names come from readPost, never from the visitor
       return reply({ ok: true });
     }
-    if (b.act === "apply") {
+    if (b.act === "apply") { // members only: who they are comes from the details they joined with, never from this request
+      const me = await DB.prepare("SELECT * FROM students WHERE token = ?").bind(await hash(String(d.token || ""))).first(); if (!me) return reply({ error: "Join free first. It takes about a minute, and then you can apply.", join: true }, 401);
       const post = await DB.prepare("SELECT id FROM posts WHERE id = ? AND status = 'live' AND closes >= ?").bind(+String(d.post).replace(/^dw/, "") || 0, todayInIndia()).first();
       if (!post) return reply({ error: "This internship has closed." }, 404);
-      const { value: v, error } = readApplication(d); if (error) return reply({ error }, 400);
+      const { value: note, error } = readNote(d); if (error) return reply({ error }, 400);
       if ((await DB.prepare("SELECT COUNT(*) AS n FROM applicants WHERE post = ?").bind(post.id).first()).n >= 200) return reply({ error: "This internship has enough applicants for now." }, 409);
-      const token = crypto.randomUUID(), keys = Object.keys(v), done = await DB.prepare(`INSERT INTO applicants (post, status, created, token, ${keys.join(", ")}) VALUES (?, 'new', ?, ?, ${keys.map(() => "?").join(", ")}) ON CONFLICT(post, email) DO NOTHING`).bind(post.id, now(), await hash(token), ...Object.values(v)).run();   // column names come from readApplication
-      if (!done.meta.changes) return reply({ error: "This email has already been used to apply here." }, 409);
-      let cv = false; if (d.join && (await DB.prepare(CV_COUNT).first()).n < MAX_CVS) cv = !!(await DB.prepare("INSERT INTO cvs (applicant, data) SELECT a.id, c.data FROM applicants a, students s JOIN student_cvs c ON c.student = s.id WHERE a.token = ? AND s.token = ?").bind(await hash(token), await hash(String(d.join))).run()).meta.changes;   // the CV they added when they joined
+      const token = crypto.randomUUID(), done = await DB.prepare(`INSERT INTO applicants (post, status, created, token, note, ${COPIED.join(", ")}) VALUES (?, 'new', ?, ?, ?, ${COPIED.map(() => "?").join(", ")}) ON CONFLICT(post, email) DO NOTHING`).bind(post.id, now(), await hash(token), note, ...COPIED.map(k => me[k] ?? "")).run();
+      if (!done.meta.changes) return reply({ error: "You've already applied to this one." }, 409);
+      const cv = (await DB.prepare(CV_COUNT).first()).n < MAX_CVS && !!(await DB.prepare("INSERT INTO cvs (applicant, data) SELECT a.id, c.data FROM applicants a, student_cvs c WHERE a.token = ? AND c.student = ?").bind(await hash(token), me.id).run()).meta.changes;
       return reply({ ok: true, token, cv });
+    }
+    if (b.act === "withdraw") {
+      await DB.batch([DB.prepare("DELETE FROM applicants WHERE token = ?").bind(await hash(String(d.token || ""))), DB.prepare(NO_ORPHANS)]); return reply({ ok: true });
+    }
+    if (b.act === "me") { // opens a student's private link in another browser
+      const me = await DB.prepare(`SELECT ${COPIED.join(", ")}, field, place, skills, EXISTS(SELECT 1 FROM student_cvs WHERE student = students.id) AS cv FROM students WHERE token = ?`).bind(await hash(String(d.token || ""))).first();
+      return me ? reply({ ok: true, me }) : reply({ error: "This private link no longer works. You can join again." }, 404);
     }
     if (b.act === "join") { // with a token, this updates the student's own details
       const { value: v, error } = readStudent(d); if (error) return reply({ error }, 400);
       const keys = Object.keys(v), mine = d.token ? await DB.prepare("SELECT id FROM students WHERE token = ?").bind(await hash(String(d.token))).first() : null, taken = await DB.prepare("SELECT id FROM students WHERE email = ?").bind(v.email).first();
-      if (taken && taken.id !== mine?.id) return reply({ error: "This email has already joined. To change those details, use the browser you joined with." }, 409);
+      if (taken && taken.id !== mine?.id) return reply({ error: "This email has already joined.", taken: true }, 409);
       if (mine) { await DB.prepare(`UPDATE students SET updated = ?, ${keys.map(k => k + " = ?").join(", ")} WHERE id = ?`).bind(now(), ...Object.values(v), mine.id).run(); return reply({ ok: true, token: String(d.token) }); }
       if ((await DB.prepare("SELECT COUNT(*) AS n FROM students").first()).n >= 5000) return reply({ error: "Our student list is full right now. You can still apply to any internship here." }, 507);
       const token = crypto.randomUUID(), t = now(), done = await DB.prepare(`INSERT INTO students (created, updated, token, ${keys.join(", ")}) VALUES (?, ?, ?, ${keys.map(() => "?").join(", ")}) ON CONFLICT(email) DO NOTHING`).bind(t, t, await hash(token), ...Object.values(v)).run();
-      return done.meta.changes ? reply({ ok: true, token }) : reply({ error: "This email has already joined." }, 409);
+      return done.meta.changes ? reply({ ok: true, token }) : reply({ error: "This email has already joined.", taken: true }, 409);
     }
     if (b.act === "leave") {
       await DB.batch([DB.prepare("DELETE FROM students WHERE token = ?").bind(await hash(String(d.token || ""))), DB.prepare(NO_STUDENT_ORPHANS)]); return reply({ ok: true });
@@ -106,7 +115,7 @@ export async function onRequestPost({ request, env }) {
     const id = +d.id || 0;
     if (b.act === "list") {
       await tidy(DB); const posts = (await DB.prepare("SELECT * FROM posts ORDER BY id DESC LIMIT 300").all()).results, people = (await DB.prepare("SELECT id, post, status, created, name, email, phone, city, country, college, course, grad, github, linkedin, link, note, EXISTS(SELECT 1 FROM cvs WHERE applicant = applicants.id) AS cv FROM applicants ORDER BY id DESC LIMIT 2000").all()).results;
-      return reply({ posts: posts.map(p => ({ ...p, warnings: warnings(p) })), people, students: (await DB.prepare("SELECT id, created, updated, name, email, phone, city, country, college, course, grad, linkedin, field, place, skills, EXISTS(SELECT 1 FROM student_cvs WHERE student = students.id) AS cv FROM students ORDER BY id DESC").all()).results });
+      return reply({ posts: posts.map(p => ({ ...p, warnings: warnings(p) })), people, students: (await DB.prepare("SELECT id, created, updated, name, email, phone, city, country, college, course, grad, linkedin, github, link, field, place, skills, EXISTS(SELECT 1 FROM student_cvs WHERE student = students.id) AS cv FROM students ORDER BY id DESC").all()).results });
     }
     if (b.act === "get-cv") { const cv = await DB.prepare(d.of === "student" ? "SELECT data FROM student_cvs WHERE student = ?" : "SELECT data FROM cvs WHERE applicant = ?").bind(id).first(); return cv ? reply({ pdf: cv.data }) : reply({ error: "This CV is no longer here." }, 404); }
     if (b.act === "set-post" && Object.hasOwn(POST, d.status)) await DB.prepare("UPDATE posts SET status = ? WHERE id = ?").bind(d.status, id).run();

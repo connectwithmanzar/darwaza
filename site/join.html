@@ -1,42 +1,69 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Hind:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="trial.css">
-<title>Join Darwaza free</title><meta name="description" content="Tell us what internship you want. We'll contact you when a company needs someone like you. Free for students."><meta property="og:title" content="Join Darwaza free"><meta property="og:description" content="Tell us what internship you want. We'll contact you when a company needs someone like you. Free for students."></head><body>
-<header><a href="./">← Darwaza</a></header><main>
-<div id="top" class="stack"><h1 id="h">Join free</h1><p id="intro">Tell us what you want. We'll contact you when a company posts an internship that fits. It takes about a minute, and there's no password.</p></div>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#ff86ae"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Hind:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="theme.css">
+<title>Join Darwaza free</title><meta name="description" content="Which door is yours? Pick what you're into and see internships you can get. Free for students."><meta property="og:title" content="Which door is yours?"><meta property="og:description" content="Pick what you're into and see internships you can get. Free for students."></head><body class="joinpage">
+<header><a class="logo" href="./">Darwaza</a></header><main>
 <form id="f" novalidate>
- <h2>What you want</h2><div class="grid">
-  <label>Field<select name="field" id="field"><option value="">Choose a field</option></select></label>
-  <label>Where can you work?<select name="place" id="place"></select></label>
-  <label class="wide">Skills (optional)<input name="skills" placeholder="Excel, Canva, Python" maxlength="200"></label></div>
- <h2>About you</h2><div class="grid">
+ <div class="bar3" id="bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+ <fieldset><legend tabindex="-1">Pick your door</legend><div class="doors9" id="fields"></div></fieldset>
+ <fieldset><legend tabindex="-1">You right now</legend><h2>I'm a</h2><div class="pick" id="level"></div><h2>I graduate in</h2><div class="pick" id="grad"></div><h2>I can work</h2><div class="pick" id="place"></div></fieldset>
+ <fieldset><legend tabindex="-1">What are you good at?</legend><p>Pick any that fit. Beginner level counts.</p><div class="pick" id="chips"></div><div class="sheet"><label>Anything else?<input name="more" placeholder="Hindi typing, video editing" maxlength="120"></label></div></fieldset>
+ <fieldset><legend tabindex="-1">Who's knocking?</legend><div class="sheet">
   <label>Your name<input name="name" autocomplete="name" maxlength="80"></label>
   <label>Email<input name="email" type="email" autocomplete="email"></label>
   <label>WhatsApp number (optional)<input name="phone" type="tel" autocomplete="tel"></label>
-  <label>City you live in<input name="city" autocomplete="address-level2" maxlength="60"></label>
-  <label>Country<input name="country" autocomplete="country-name" maxlength="60"></label>
   <label>College<input name="college" autocomplete="organization" placeholder="Delhi University" maxlength="120"></label>
   <label>Course<input name="course" placeholder="BCom" maxlength="120"></label>
-  <label>Graduating in<select name="grad" id="grad"><option value="">Choose year</option></select></label>
-  <label>LinkedIn (optional)<input name="linkedin" inputmode="url" placeholder="linkedin.com/in/yourname"></label>
-  <label><span id="cvl">CV (optional, PDF up to 1 MB)</span><input name="cv" type="file" accept="application/pdf,.pdf"></label></div>
+  <label>City you live in<input name="city" autocomplete="address-level2" maxlength="60"></label>
+  <label>Country<input name="country" autocomplete="country-name" maxlength="60"></label></div></fieldset>
+ <fieldset><legend tabindex="-1">Show off a little</legend><p>All optional. You can add these later.</p><div class="sheet">
+  <label><span id="cvl">CV (PDF, up to 1 MB)</span><input name="cv" type="file" accept="application/pdf,.pdf"></label>
+  <label>LinkedIn<input name="linkedin" inputmode="url" placeholder="linkedin.com/in/yourname"></label>
+  <label>GitHub<input name="github" inputmode="url" placeholder="github.com/yourname"></label>
+  <label>Another link to your work<input name="link" inputmode="url" placeholder="https://…"></label></div>
+  <label class="tick"><input type="checkbox" name="agree"> <span>I'm 18 or older. Darwaza can keep these details and contact me about internships.</span></label>
+  <p class="small">We don't give your details to a company unless you apply. You can delete them here at any time, and we delete them a year after your last change.</p></fieldset>
  <label class="fax" aria-hidden="true">Fax<input name="fax" tabindex="-1" autocomplete="off"></label>
- <label class="tick"><input type="checkbox" name="agree"> <span>I'm 18 or older. Darwaza can keep these details and contact me about internships.</span></label>
- <p class="small soft">Only Darwaza sees this. We don't give your details to a company unless you apply. You can delete them here at any time, and we delete them a year after your last change.</p>
- <p class="error" id="err" role="alert"></p><div class="acts"><button class="go" id="send">Join free</button><button type="button" class="bad" id="leave" hidden>Delete my details</button></div>
+ <p class="error" id="err" role="alert"></p><div class="acts"><button type="button" id="back">Back</button><button class="sun" id="send">Next</button></div>
+ <div class="acts" id="own" hidden><button type="button" id="copy">Copy my private link</button><button type="button" id="leave">Delete my details</button></div><p class="small" id="ownp" hidden>Your private link opens your account on another phone or laptop. Anyone who has it can see and change your details, so don't share it.</p>
 </form>
-<div id="done" class="panel" hidden><h2 tabindex="-1" id="dh"></h2><p id="dp"></p><p class="error" id="derr" role="alert"></p><div class="acts"><a class="btn go" href="./#apply-here">See who's hiring here</a><a class="btn" href="./">Find other internships</a></div></div>
+<div id="welcome" hidden><span class="arch"><span id="wn"></span></span><h1 tabindex="-1" id="wh"></h1><p id="wp"></p><p class="error" id="werr" role="alert"></p><div class="acts"><a class="btn sun" id="go" href="./">Show my internships</a></div></div>
 </main><script type="module">
-import { ANY, FIELDS, splitCourse, WHERE } from "./trial.js"; import { cvProblem, joined, remember, sendCv, trial } from "./send.js"; const $ = id => document.getElementById(id), f = $("f"), el = f.elements;
-for (const x of [...FIELDS, ANY]) $("field").add(new Option(x, x)); for (const [k, v] of Object.entries(WHERE)) $("place").add(new Option(v, k)); const y = new Date().getFullYear(); for (let i = y - 2; i < y + 6; i++) $("grad").add(new Option(i, i));
-let j = joined(), app = {}; try { app = JSON.parse(localStorage.getItem("darwaza2")) || {}; } catch {}
-const me = app.me || {}, start = { country: me.home && me.home !== "india" ? "" : "India", place: "any", field: FIELDS.includes(me.field) ? me.field : "", name: me.name, grad: me.grad, skills: me.skills, ...splitCourse(me.course), ...app.form, ...j?.form };
-for (const k in start) if (el[k] && start[k] && el[k].type !== "file") el[k].value = start[k];
-function look() { $("h").textContent = j ? "Your details" : "Join free"; $("intro").textContent = j ? "You've joined. Change anything here, then save." : "Tell us what you want. We'll contact you when a company posts an internship that fits. It takes about a minute, and there's no password."; $("send").textContent = j ? "Save changes" : "Join free"; $("leave").hidden = !j; $("cvl").textContent = j?.cv ? "Replace your CV (PDF, up to 1 MB)" : "CV (optional, PDF up to 1 MB)"; el.agree.checked = !!j; } look();
-function finish(title, text) { $("top").hidden = f.hidden = true; $("done").hidden = false; $("dh").textContent = title; $("dp").textContent = text; $("dh").focus(); scrollTo(0, 0); }
-f.onsubmit = async e => { e.preventDefault(); const { cv, agree, ...d } = Object.fromEntries(new FormData(f)), file = el.cv.files[0]; $("err").textContent = cvProblem(file); if (cvProblem(file)) return;
-  const was = !!j; $("send").disabled = true; $("send").textContent = "Sending…"; const r = await trial("join", { ...d, agree: el.agree.checked, token: j?.token });
-  if (!r.ok) { $("send").disabled = false; $("send").textContent = was ? "Save changes" : "Join free"; return $("err").textContent = r.error || "Please try again."; }
-  const { fax, ...form } = d; j = { token: r.token, cv: !!j?.cv, form }; remember(j); const up = file ? await sendCv(r.token, file, "student") : { ok: true }; if (file && up.ok) { j.cv = true; remember(j); }
-  $("send").disabled = false; look(); if (!up.ok) { el.cv.focus(); return $("err").textContent = `Your details are saved, but your CV isn't. ${up.error}`; }
-  finish(was ? "Your changes are saved" : `You're in, ${form.name.trim().split(" ")[0]}`, was ? "We'll use these details from now on." : "We'll contact you by email or WhatsApp when something fits. You don't have to wait: you can apply to any internship now."); };
-$("leave").onclick = async () => { const b = $("leave"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Delete for good?"; return; } b.disabled = true; const r = await trial("leave", { token: j.token }); b.disabled = false; if (!r.ok) return $("err").textContent = r.error; remember(null); finish("Your details are deleted", "We won't contact you again. Applications you already sent are separate, and you can withdraw them from Applications."); };
+import { ANY, FIELDS, readStudent, splitCourse, WHERE } from "./trial.js"; import { cvProblem, joined, remember, sendCv, trial } from "./send.js";
+const $ = id => document.getElementById(id), f = $("f"), el = f.elements, esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), ask = new URLSearchParams(location.search), steps = [...document.querySelectorAll("fieldset")];
+const ICON = { Software: "M16 14L6 24l10 10M32 14l10 10-10 10", "Data & AI": "M8 40V26M20 40V12M32 40V20M42 40V8", Marketing: "M8 20v10h8l16 9V11L16 20zM39 19q4 6 0 12", Finance: "M14 10h20M14 18h20M16 10q14 0 14 8t-14 8l14 14", Design: "M10 38l4-12L34 6l8 8-20 20zM29 11l8 8", "People & HR": "M18 22a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM6 40q0-13 12-13t12 13M33 9q7 2 5 9M36 27q7 3 7 13", Sales: "M6 34l12-12 8 8 16-18M31 12h11v11", Operations: "M24 31a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM24 6v6M24 36v6M6 24h6M36 24h6M11 11l5 5M32 32l5 5M37 11l-5 5M16 32l-5 5", Product: "M24 6l17 9v18l-17 9-17-9V15zM7 15l17 9 17-9M24 24v18", "Core engineering & science": "M19 6v13L8 38q-1 4 3 4h26q4 0 3-4L29 19V6M15 6h18M14 30h20", Hospitality: "M6 36h36M10 36a14 14 0 0 1 28 0M24 22v-6M20 14h8", "Law & policy": "M24 6v36M14 42h20M8 14h32M8 14L3 28h11zM40 14l-6 14h11z", [ANY]: "M17 17q0-8 8-8t8 7q0 5-8 9v6M25 39v.5" };
+const SKILLS = { Software: ["Python", "Java", "JavaScript", "React", "C++", "SQL", "Git", "HTML and CSS"], "Data & AI": ["Python", "SQL", "Excel", "Power BI", "Statistics", "Machine learning"], Marketing: ["Instagram", "Canva", "Writing", "Video editing", "SEO", "Google Ads"], Finance: ["Excel", "Tally", "Accounting", "GST", "Financial modelling", "PowerPoint"], Design: ["Figma", "Canva", "Photoshop", "Illustrator", "UI/UX", "Video editing"], "People & HR": ["Excel", "Recruiting", "Communication", "Event planning", "MS Office"], Sales: ["Communication", "Cold calling", "Excel", "CRM", "Negotiation"], Operations: ["Excel", "Google Sheets", "Planning", "Communication", "MS Office"], Product: ["Research", "Figma", "Excel", "SQL", "Writing"], "Core engineering & science": ["AutoCAD", "SolidWorks", "MATLAB", "Lab work", "Python"], Hospitality: ["Customer service", "Front office", "Kitchen", "Event planning"], "Law & policy": ["Legal research", "Drafting", "Writing", "MS Office"] }, MORE = ["English", "Hindi", "Arabic", "Teamwork"];
+const y = new Date().getFullYear(), LEVEL = { ug: "Bachelor's student", pg: "Master's student", phd: "PhD student", grad: "Recent graduate" };
+const radios = (k, list) => list.map(([v, t]) => `<label><input type="radio" name="${k}" value="${esc(v)}">${esc(t)}</label>`).join("");
+$("fields").innerHTML = [...FIELDS, ANY].map(x => `<label class="door shut" data-f="${esc(x)}"><input type="radio" name="field" value="${esc(x)}"><span class="arch"><span><svg viewBox="0 0 48 48" aria-hidden="true"><path d="${ICON[x]}"/></svg></span></span>${esc(x === "Core engineering & science" ? "Engineering & science" : x === ANY ? "Not sure yet" : x)}</label>`).join("");
+$("level").innerHTML = radios("level", Object.entries(LEVEL)); $("grad").innerHTML = radios("grad", Array.from({ length: 7 }, (_, i) => [y - 1 + i, y - 1 + i])); $("place").innerHTML = radios("place", Object.entries(WHERE));
+let j = joined(), app = {}, step = 0, skills = new Set(); try { app = JSON.parse(localStorage.getItem("darwaza2")) || {}; } catch {}
+function fill(d) { for (const k in d) if (d[k] && el[k] && k !== "cv" && k !== "agree") el[k].value = d[k]; skills = new Set(String(d.skills || "").split(",").map(s => s.trim()).filter(Boolean)); el.more.value = ""; }
+function chips() { const base = [...(SKILLS[el.field.value] || ["Excel", "Canva", "Writing", "Communication"]), ...MORE]; $("chips").innerHTML = [...new Set([...base, ...skills])].map(s => `<button type="button" aria-pressed="${skills.has(s)}" data-skill="${esc(s)}">${esc(s)}</button>`).join(""); }
+$("chips").onclick = e => { const b = e.target.closest("button"); if (!b) return; const s = b.dataset.skill; skills.has(s) ? skills.delete(s) : skills.add(s); b.setAttribute("aria-pressed", skills.has(s)); };
+const me = app.me || {}; fill({ level: "ug", place: "any", country: me.home && me.home !== "india" ? "" : "India", ...(FIELDS.includes(me.field) ? { field: me.field } : {}), name: me.name, grad: me.grad, skills: me.skills, ...splitCourse(me.course), ...app.form, ...j?.form });
+if (!j && [...FIELDS, ANY].includes(ask.get("field"))) { el.field.value = ask.get("field"); step = 1; }
+const read = () => { const { cv, more, ...d } = Object.fromEntries(new FormData(f)); return { ...d, agree: el.agree.checked, skills: [...skills, ...more.split(",").map(s => s.trim()).filter(Boolean)].join(", ") }; };
+function show(focus = true) {
+  const edit = !!j?.token; document.body.classList.toggle("edit", edit); steps.forEach((s, i) => s.classList.toggle("now", i === step)); [...$("bar").children].forEach((b, i) => b.classList.toggle("on", i <= step));
+  $("back").hidden = edit || !step; $("send").textContent = edit ? "Save changes" : step === 4 ? "Join free" : "Next"; $("own").hidden = $("ownp").hidden = !edit; if (j?.cv) $("cvl").textContent = "Replace your CV (PDF, up to 1 MB)"; if (edit) el.agree.checked = true; chips(); $("err").textContent = "";
+  if (focus) { scrollTo(0, 0); steps[step].querySelector("legend").focus({ preventScroll: true }); }
+}
+const problem = () => step === 0 ? el.field.value ? "" : "Pick a door first. You can change it later." : step === 1 ? el.grad.value ? "" : "Choose the year you graduate." : step === 3 ? readStudent({ ...read(), linkedin: "", github: "", link: "", agree: true }).error || "" : "";
+$("fields").addEventListener("change", () => { chips(); });
+$("fields").addEventListener("pointerup", e => { if (!j?.token && e.target.closest("label")) setTimeout(() => { if (step === 0 && el.field.value) { step = 1; show(); } }, 420); });   // a tap opens the door and moves on; keyboard users press Next
+$("back").onclick = () => { step--; show(); };
+function welcome(title, text, name = "") { f.hidden = true; $("welcome").hidden = false; document.body.classList.remove("edit"); $("welcome").classList.add("shut"); $("wn").textContent = name; $("wh").textContent = title; $("wp").textContent = text; const n = ask.get("next"); if (n) { $("go").href = "./#role-" + encodeURIComponent(n); $("go").textContent = "Continue to the internship"; } scrollTo(0, 0); $("wh").focus({ preventScroll: true }); requestAnimationFrame(() => requestAnimationFrame(() => $("welcome").classList.remove("shut"))); }
+function party() { for (let i = 0; i < 36; i++) { const c = document.createElement("i"); c.className = "fly"; c.dataset.f = FIELDS[i % FIELDS.length]; c.style.left = Math.random() * 100 + "vw"; c.style.animationDelay = .5 + Math.random() + "s"; document.body.append(c); setTimeout(() => c.remove(), 4500); } }
+f.onsubmit = async e => { e.preventDefault(); const edit = !!j?.token, d = read(), file = el.cv.files[0]; $("err").textContent = "";
+  if (!edit && step < 4) { const p = problem(); if (p) return $("err").textContent = p; step++; return show(); }
+  const bad = cvProblem(file) || readStudent(d).error; if (bad) return $("err").textContent = bad;
+  $("send").disabled = true; $("send").textContent = "Opening…"; const { fax, agree, ...form } = d, r = await trial("join", { ...d, token: j?.token }); $("send").disabled = false;
+  if (r.taken && !edit) { remember({ token: "", form }); return welcome("Welcome back", "This email has already joined, so you can look around here. To apply from this browser, open the private link from the one you joined in."); }
+  if (!r.ok) { show(false); return $("err").textContent = r.error || "Please try again."; }
+  j = { token: r.token, cv: !!j?.cv, form }; remember(j); const up = file ? await sendCv(r.token, file) : { ok: true }; if (file && up.ok) { j.cv = true; remember(j); }
+  if (!up.ok) { show(false); return $("err").textContent = `Your details are saved, but your CV isn't. ${up.error}`; }
+  const first = form.name.trim().split(" ")[0]; if (edit) return welcome("Saved", "Your internships will match your new details.", first); welcome(`You're in, ${first}`, "We'll contact you when a company needs someone like you. Meanwhile, start swiping.", "Hi!"); party(); };
+$("copy").onclick = async () => { const u = `${location.origin}${location.pathname}#key=${j.token}`; try { await navigator.clipboard.writeText(u); $("copy").textContent = "Copied. Send it only to yourself"; } catch { $("err").textContent = u; } };
+$("leave").onclick = async () => { const b = $("leave"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Delete for good?"; return; } b.disabled = true; const r = await trial("leave", { token: j.token }); b.disabled = false; if (!r.ok) return $("err").textContent = r.error; remember(null); j = null; welcome("Your details are deleted", "We won't contact you again. Applications you already sent are separate. You can withdraw them from Applications.", "Bye"); $("go").href = "./"; $("go").textContent = "Back to Darwaza"; };
+const key = new URLSearchParams(location.hash.slice(1)).get("key"); show(false);
+if (key) { history.replaceState(null, "", location.pathname); const r = await trial("me", { token: key }); if (r.ok) { const { cv, ...form } = r.me; j = { token: key, cv: !!cv, form }; remember(j); welcome(`Welcome back, ${form.name.split(" ")[0]}`, "This browser is ready. You can apply from here too.", "Hi!"); } else $("err").textContent = r.error; }
 </script></body></html>

@@ -3,8 +3,7 @@ import { NOPES, doubts, ownWhy, payOf, pickRequest, placeOf, readPicks, taste } 
 import { candidates, daysTo, score as base } from "./match.js";
 import { flags } from "./scam.js";
 import { fit, LABEL } from "./fit.js";
-import { splitCourse } from "./trial.js";
-import { cvProblem, joined, sendCv, trial } from "./send.js";
+import { joined, remember, trial } from "./send.js";
 import { PROGRAMMES } from "./programmes.js";
 
 const $ = id => document.getElementById(id);
@@ -27,7 +26,7 @@ const EXPLAIN = {
 
 /* ---------- saved state ---------- */
 const KEY = "darwaza2";
-let state = { me: {}, tracked: [], tab: "open", seen: null, picks: null, nope: [] };
+let state = { me: {}, tracked: [], tab: "open", seen: null, picks: null, nope: [], skip: [] };
 try {
   const now = JSON.parse(localStorage.getItem(KEY) || "null"), old = JSON.parse(localStorage.getItem("darwaza1") || "null");
   if (now) state = { ...state, ...now };
@@ -63,6 +62,9 @@ function toast(text, undo) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 6000);
 }
 async function copy(text, done) { try { await navigator.clipboard.writeText(text); toast(done); } catch { toast("Copying is blocked here. Select the text and copy it."); } }
+
+const member = () => !!claudeAI || !!joined();
+const joinLink = r => `join.html${r ? `?next=${encodeURIComponent(r.id)}` : ""}`;
 
 /* ---------- matching ---------- */
 let roles = [], pitches = [], fresh = new Set(), shown = 20, loaded = false;
@@ -100,14 +102,15 @@ const chip = v => `<span class="chip ${v === "open" ? "" : v}">${LABEL[v]}</span
 function card(r, pick, own) { // pick: { why } when this card is one of the AI picks
   const kept = state.tracked.some(t => t.id === r.id), f = !r.pitch && fit(r, state.me), isNew = (r.s === "darwaza" && !own ? `<span class="chip new">Apply here</span>` : "") + (fresh.has(r.id) ? `<span class="chip new">New</span>` : "");
   const line = r.pitch ? { t: "Beginners welcome", q: r.q } : f.why[0];
-  return `<li>${pick || isNew ? `<p class="chips">${pick ? chip(f.v) : ""}${isNew}</p>` : ""}<h3>${esc(r.t)}</h3><p class="soft">${esc(r.c)} · ${esc(placeOf(r))}${r.r ? " · Remote" : ""}</p>
+  return `<li>${pick || isNew ? `<p class="chips">${pick ? chip(f.v) : ""}${isNew}</p>` : ""}<div class="ttl"><span class="dr" data-f="${esc(r.f)}" aria-hidden="true"></span><h3>${esc(r.t)}</h3></div><p class="soft">${esc(r.c)} · ${esc(placeOf(r))}${r.r ? " · Remote" : ""}</p>
   ${r.pitch ? "" : payRow(r) + dateRow(r)}
   ${pick?.why ? `<p class="why"><b>${pick.own ? "Why it fits:" : "Why AI picked this:"}</b> ${esc(pick.why)}</p>${f.v === "open" ? "" : say({ t: line.t })}` : `<div class="clip">${say(line)}</div>`}
-  <div class="acts"><button class="${pick || own ? "go" : ""}" data-role="${esc(r.id)}">${r.pitch ? "Write a message" : f.v === "no" ? "See why" : own && state.tracked.some(t => t.id === r.id && t.token) ? "You applied" : "See details and apply"}</button><button data-save="${esc(r.id)}" ${kept ? "disabled" : ""}>${kept ? "Saved" : "Save"}</button>${pick ? `<button class="link" data-nope="${esc(r.id)}" aria-expanded="false">Not for me</button>` : ""}</div></li>`;
+  <div class="acts"><button class="${pick || own ? "go" : ""}" data-role="${esc(r.id)}">${r.pitch ? "Write a message" : f.v === "no" ? "See why" : own && state.tracked.some(t => t.id === r.id && t.token) ? "You applied" : "See details and apply"}</button>${member() ? `<button data-save="${esc(r.id)}" ${kept ? "disabled" : ""}>${kept ? "Saved" : "Save"}</button>` : ""}${pick ? `<button class="link" data-nope="${esc(r.id)}" aria-expanded="false">Not for me</button>` : ""}</div></li>`;
 }
 const programme = p => `<li><h3>${esc(p.name)}</h3><p class="soft">${esc(p.place)}</p><p><b>Pay:</b> ${esc(p.pay)}</p><p><b>Who:</b> ${esc(p.who)}</p><p><b>When:</b> ${esc(p.when)}</p><div class="acts"><a class="btn" href="${link(p.url)}" target="_blank" rel="noopener">Open official page</a></div></li>`;
 function draw() {
   if (!loaded) return;
+  if (!member()) { drawDirect(roles.filter(r => r.s === "darwaza")); return drawVisitor(); }
   const g = groups(), open = PROGRAMMES.filter(p => !p.to || p.to >= localDay());
   $("t-pitch").hidden = !g.pitch.length; if (state.tab === "pitch" && !g.pitch.length) state.tab = "open";
   for (const t of ["open", "ask", "no"]) { $("t-" + t).textContent = `${LABEL[t]} ${g[t].length}`; $("t-" + t).setAttribute("aria-selected", state.tab === t); }
@@ -115,13 +118,52 @@ function draw() {
   $("t-paid").textContent = `Paid programmes (${open.length})`; $("t-pitch").textContent = `Ask for an internship (${g.pitch.length})`;
   for (const t of ["paid", "pitch"]) $("t-" + t).setAttribute("aria-pressed", state.tab === t);
   const n = g.open.length + g.ask.length + g.no.length;
-  $("lead").textContent = `We read ${roles.length.toLocaleString("en-IN")} live posts from employers' career pages and Unstop, updated daily. Free, no account needed.`;
+  drawDeck(g);
   $("count").textContent = n ? `${n.toLocaleString("en-IN")} ${n === 1 ? "internship matches" : "internships match"} your search` : "No internships match your search today";
   $("explain").textContent = EXPLAIN[state.tab]; $("last").hidden = !savedPicks().length;
   const list = state.tab === "paid" ? open : g[state.tab], other = ["open", "ask"].find(t => t !== state.tab && g[t].length);
   $("results").innerHTML = list.slice(0, shown).map(r => state.tab === "paid" ? programme(r) : card(r)).join("") || `<li><h3>Nothing here for this search</h3><p>${other ? `Look in “${LABEL[other]}”, which has ${g[other].length}, or try` : "Try"} another field or place.</p></li>`;
   $("more").hidden = list.length <= shown;
 }
+
+/* ---------- visitors: a street of doors and a small taste ---------- */
+const DOORS = ["Software", "Marketing", "Design", "Data & AI", "Finance", "People & HR", "Operations", "Core engineering & science", "Sales"], NICK = { "Core engineering & science": "Engineering" };
+function drawVisitor() {
+  const n = f => roles.filter(r => r.f === f).length, ug = { level: "ug", exp: "0", home: "india" };
+  $("street").innerHTML = DOORS.map(f => `<li><a class="door" data-f="${esc(f)}" href="join.html?field=${encodeURIComponent(f)}"><span class="arch"><span>${loaded ? n(f) : ""}</span></span>${esc(NICK[f] || f)}</a></li>`).join("");
+  if (!loaded) return; setTimeout(() => $("street").classList.remove("shut"), 250);
+  const paid = roles.filter(r => r.x?.pay?.amt && fit(r, ug).v === "open").sort((a, b) => base(b, ug, localDay()) - base(a, ug, localDay())), list = roles.filter(r => r.s === "darwaza").slice(0, 2);
+  for (const r of paid) if (list.length < 3 && !list.some(l => l.c === r.c || l.f === r.f)) list.push(r);
+  $("taste").innerHTML = list.map(r => card(r)).join(""); $("locked-t").textContent = `${(roles.length - list.length).toLocaleString("en-IN")} more behind the door`;
+}
+
+/* ---------- members: swipe through the best matches ---------- */
+let deck = [];
+const payFirst = l => { const top = l.slice(0, 60), paid = r => !!r.x?.pay?.amt; return [...top.filter(paid), ...top.filter(r => !paid(r)), ...l.slice(60)]; };   // among the best matches, posts that say what they pay come first
+const nextUp = g => { const skip = new Set([...state.skip, ...state.nope.map(n => n.id), ...state.tracked.map(t => t.id)]), ok = r => !skip.has(r.id), able = new Set([...g.open, ...g.ask]); return [...g.direct.filter(r => able.has(r)), ...payFirst(g.open.filter(r => r.s !== "darwaza")), ...g.ask.filter(r => r.s !== "darwaza")].filter(ok); };
+function drawDeck(g) {
+  const name = joined()?.form?.name?.trim().split(" ")[0]; $("hi").textContent = `${g.open.length.toLocaleString("en-IN")} ${g.open.length === 1 ? "door is" : "doors are"} open${name ? `, ${name}` : ""}`;
+  $("lead").textContent = g.open.length ? "Swipe right to save, left to skip. These posts say students like you can apply." : "Nothing fits these choices today. Try another field or place below.";
+  deck = nextUp(g); const top = deck.slice(0, 3), ids = top.map(r => r.id).join(); $("swb").hidden = !top.length;
+  if ($("deck").dataset.ids === ids && ids) return; $("deck").dataset.ids = ids;
+  $("deck").innerHTML = top.reverse().map((r, i) => { const last = i === top.length - 1, f = fit(r, state.me), n = r.e ? daysTo(r.e, localDay()) : 99; return `<article class="sw" data-f="${esc(r.f)}" ${last ? "" : "aria-hidden=\"true\" inert"}><span class="stamp" aria-hidden="true"></span><p><span class="pill">${r.s === "darwaza" ? "Hiring on Darwaza" : esc(NICK[r.f] || r.f)}</span> ${n <= 3 ? `<span class="pill">${n < 1 ? "Closes today" : n === 1 ? "Closes tomorrow" : `Closes in ${n} days`}</span>` : ""}</p><h2>${esc(r.t)}</h2><p>${esc(r.c)}<br>${esc(placeOf(r))}${r.r ? ", remote" : ""}</p>${r.x?.work?.[0] ? `<p class="does">${esc(r.x.work[0])}</p>` : ""}<p class="money">${esc(payOf(r) || "Pay not given")}</p><p>${esc([r.x?.duration?.v, f.why[0]?.t].filter(Boolean).join(" · "))}</p><button class="go" data-role="${esc(r.id)}">See details and apply</button></article>`; }).join("")
+    || `<div class="none"><h2>You've seen them all</h2><p>New internships arrive every morning.</p>${state.skip.length ? `<button class="go" id="again">Show the ones I skipped</button>` : ""}</div>`;
+}
+let flying = false;
+function swipe(right) {
+  const r = deck[0], el = $("deck").querySelector(".sw:last-child"); if (!r || !el || flying) return; flying = true;
+  const s = el.querySelector(".stamp"); s.textContent = right ? "Saved" : "Skipped"; s.style.opacity = 1; el.classList.remove("drag"); el.style.transform = `translateX(${right ? 130 : -130}%) rotate(${right ? 16 : -16}deg)`; el.style.opacity = 0;
+  setTimeout(() => { flying = false;
+    if (right) { track(r, "Saved"); toast("Saved to Applications"); }
+    else { state.skip = [...state.skip, r.id].slice(-800); save(); draw(); toast("Skipped", () => { state.skip = state.skip.filter(i => i !== r.id); save(); draw(); }); } }, matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 230);
+}
+$("skip").onclick = () => swipe(false); $("keep").onclick = () => swipe(true);
+{ let x0, y0, el, dx = 0; const box = $("deck");
+  box.addEventListener("click", e => { if (e.target.id === "again") { state.skip = []; save(); draw(); } });
+  box.addEventListener("pointerdown", e => { el = e.target.closest(".sw:last-child"); if (!el || flying || e.target.closest("button")) return el = null; x0 = e.clientX; y0 = e.clientY; dx = 0; el.setPointerCapture(e.pointerId); el.classList.add("drag"); });
+  box.addEventListener("pointermove", e => { if (!el) return; dx = e.clientX - x0; el.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`; const s = el.querySelector(".stamp"); s.textContent = dx > 0 ? "Save" : "Skip"; s.style.opacity = Math.min(1, Math.abs(dx) / 90); });
+  const end = e => { if (!el) return; const was = el; el = null; was.classList.remove("drag"); if (e.type === "pointerup" && Math.abs(dx) > 90) return swipe(dx > 0); was.style.transform = ""; was.querySelector(".stamp").style.opacity = 0; };
+  box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end); }
 
 /* ---------- internships companies posted here: their own page, and a banner on Find ---------- */
 let directOk = true;
@@ -189,7 +231,7 @@ document.addEventListener("click", e => {
     toast("Removed. Your next picks will take this into account.", () => { [state.nope, state.picks] = before; save(); drawPicks(); });
   }
   if (b && "forget" in b.dataset) { const was = state.nope; state.nope = []; save(); drawPicks(); toast("Forgotten", () => { state.nope = was; save(); drawPicks(); }); }
-  if (go) { location.hash = "find"; route(); if (go === "details") { $("more-me").open = true; $("skills").focus(); } if (go === "find") $("count").scrollIntoView({ block: "start" }); }
+  if (go) { location.hash = "find"; route(); if (go === "details" || go === "change") { $("tune").open = true; $("tune").scrollIntoView(); } if (go === "details") { $("more-me").open = true; $("skills").focus(); } if (go === "find") $("count").scrollIntoView({ block: "start" }); }
 });
 const find = id => roles.find(r => r.id === id) || pitches.find(r => r.id === id) || state.tracked.find(t => t.id === id)?.o;
 
@@ -206,56 +248,45 @@ function plainKit(r, proof) {
     gap: "If you have little experience, one finished sample is stronger than a longer resume." };
 }
 function drawRole(r, kit) {
-  const f = !r.pitch && fit(r, state.me), t = state.tracked.find(t => t.id === r.id), here = r.s === "darwaza", sent = here && t?.token, wa = `https://wa.me/?text=${encodeURIComponent(shareText(r))}`;
+  const f = !r.pitch && fit(r, state.me), t = state.tracked.find(t => t.id === r.id), here = r.s === "darwaza", mem = member(), sent = here && t?.token, wa = `https://wa.me/?text=${encodeURIComponent(shareText(r))}`;
   $("kt").textContent = r.t; $("ks").textContent = `${r.c}, ${placeOf(r)}`;
   $("kb").innerHTML = `<div class="stack">${f ? `<p class="chips">${chip(f.v)}</p>${f.why.map(say).join("")}${payRow(r)}${dateRow(r, true)}` : `<h3>Ask for an internship</h3><p>No internship is advertised. You're asking if they would take an intern.</p>${r.q ? say({ t: "Beginners welcome", q: r.q }) : ""}`}
-   <div class="acts">${here ? `<button class="go" id="toapply" ${sent ? "disabled" : ""}>${sent ? "You applied" : "Apply here"}</button><a class="btn" href="${link(r.u)}" target="_blank" rel="noopener">Company website</a>` : `<a class="btn go" href="${link(r.u)}" target="_blank" rel="noopener">Read the employer's post</a>`}<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Share on WhatsApp</a><button id="share">Copy to share</button></div><p class="soft small">Never pay a fee to apply or to get hired.</p>${r.x?.work?.length ? `<h3>What you'd do</h3><ul class="plain">${r.x.work.map(w => `<li>${esc(w)}</li>`).join("")}</ul><p class="soft small">In the employer's words.</p>` : ""}</div>
-  <div class="panel stack"><h3>Show, don't tell</h3><label>Link to something you've finished, and what it is (optional)<input id="proof" placeholder="https://… A dashboard I built with public cricket data" value="${esc(t?.proof || "")}"></label><button class="go" id="write">${kit ? "Write it again" : "Write my message with AI"}</button>${kit ? "" : `<p class="small">No sample yet? AI will suggest one you can finish in an afternoon.</p>`}</div>
+   <div class="acts">${!mem ? `<a class="btn go big" href="${joinLink(r)}">Join free to apply</a>` : here ? `<button class="go" id="toapply" ${sent ? "disabled" : ""}>${sent ? "You applied" : "Apply here"}</button><a class="btn" href="${link(r.u)}" target="_blank" rel="noopener">Company website</a>` : `<a class="btn go" href="${link(r.u)}" target="_blank" rel="noopener">Read the employer's post</a>`}<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Share on WhatsApp</a><button id="share">Copy to share</button></div><p class="soft small">Never pay a fee to apply or to get hired.</p>${r.x?.work?.length ? `<h3>What you'd do</h3><ul class="plain">${r.x.work.map(w => `<li>${esc(w)}</li>`).join("")}</ul><p class="soft small">In the employer's words.</p>` : ""}</div>
+  ${mem ? `<div class="panel stack"><h3>Show, don't tell</h3><label>Link to something you've finished, and what it is (optional)<input id="proof" placeholder="https://… A dashboard I built with public cricket data" value="${esc(t?.proof || "")}"></label><button class="go" id="write">${kit ? "Write it again" : "Write my message with AI"}</button>${kit ? "" : `<p class="small">No sample yet? AI will suggest one you can finish in an afternoon.</p>`}</div>` : ""}
   ${kit ? `<div class="stack"><h3>Your message</h3>${kit.basic ? "<p>AI is not working right now, so this is a basic draft.</p>" : ""}<textarea id="msg" aria-label="Your message"></textarea><div id="doubts" role="status"></div><div class="acts"><button class="go" id="copy">Copy message</button>${r.pitch ? `<a class="btn" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${r.c} ${r.f} ${r.city || r.n}`)}">Find who to send it to</a>` : here ? sent ? "" : `<button id="usemsg">Use this in my application</button>` : `<a class="btn" target="_blank" rel="noopener" href="${link(r.u)}">Open the application</a>`}${here ? "" : `<button id="done">I sent it</button>`}</div></div>
   <details><summary>A sample to make first, your weak spot, and practice questions</summary><div class="stack"><h3>Make this first: ${esc(kit.project?.title)}</h3><ol>${(kit.project?.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol><p>Finish it, paste the link above, and write the message again.</p></div>
   <div class="stack"><h3>Your weak spot</h3><p>${esc(kit.gap)}</p></div>
   <div class="stack"><h3>Practise these questions</h3><ul class="plain">${(kit.questions || []).map(s => `<li>${esc(s)}</li>`).join("")}</ul></div></details>` : ""}
-  ${here ? sent ? cvForm() : applyForm(r) : ""}`;
-  if (here) sent ? wireCv(r) : wireApply(r);
+  ${here && mem && !sent ? applyForm(r) : ""}`;
+  if (here && mem && !sent) wireApply(r);
   $("share").onclick = () => copy(shareText(r), "Copied. Send it to a friend.");
+  if (!mem) return;
   $("write").onclick = () => write(r);
   if (!kit) return;
   $("msg").value = kit.message;
   const checkMsg = () => { const d = doubts($("msg").value, state.me, r, $("proof").value.trim()); $("doubts").innerHTML = d.length ? `<div class="panel"><p><b>Check before you send</b></p>${listOf(d)}</div>` : ""; }; checkMsg();
   $("msg").oninput = () => { kit.message = $("msg").value; checkMsg(); const t = state.tracked.find(t => t.id === r.id); if (t) { t.kit = kit; save(); } };
   $("copy").onclick = () => copy($("msg").value, "Message copied");
-  if ($("usemsg")) $("usemsg").onclick = () => { $("apply").elements.note.value = $("msg").value.slice(0, 1500); $("apply").oninput(); $("apply").scrollIntoView(); $("apply").elements.note.focus({ preventScroll: true }); };
+  if ($("usemsg")) $("usemsg").onclick = () => { if (!$("apply").elements) return $("apply").scrollIntoView(); $("apply").elements.note.value = $("msg").value.slice(0, 1500); $("apply").oninput(); $("apply").scrollIntoView(); $("apply").elements.note.focus({ preventScroll: true }); };
   if ($("done")) $("done").onclick = () => { track(r, "Applied", { kit, proof: $("proof").value.trim() }); $("kit").close(); toast("Added to My applications"); };
 }
 /* ---------- applying on Darwaza, for internships companies posted here ---------- */
-const drafts = {}, cvs = {};
-const COUNTRIES = ["India", ...GULF];
-function applyForm(r) {
-  const j = joined(), d = drafts[r.id] || { usecv: "on", country: state.me.home && state.me.home !== "india" ? "" : "India", name: state.me.name, ...splitCourse(state.me.course), grad: state.me.grad, ...j?.form, ...state.form }, box = (k, label, more = "") => `<label>${label}<input name="${k}" value="${esc(d[k])}" ${more}></label>`;
-  return `<form class="panel stack" id="apply" novalidate style="grid-template-columns:minmax(0,1fr)"><h3>Apply to ${esc(r.c)}</h3><div class="grid">${box("name", "Your name", `autocomplete="name"`)}${box("email", "Email", `type="email" autocomplete="email"`)}${box("phone", "WhatsApp number (optional)", `type="tel" autocomplete="tel"`)}${box("city", "City you live in", `autocomplete="address-level2"`)}${box("country", "Country", `list="countries" autocomplete="country-name"`)}${box("college", "College", `autocomplete="organization" placeholder="Delhi University"`)}${box("course", "Course", `placeholder="BCom"`)}<label>Graduating in<select name="grad">${$("grad").innerHTML}</select></label></div><datalist id="countries">${COUNTRIES.map(c => `<option value="${c}">`).join("")}</datalist>
-   <h3>Show your work (optional)</h3><div class="grid"><label>CV (PDF, up to 1 MB)<input name="cv" type="file" accept="application/pdf,.pdf"></label>${box("linkedin", "LinkedIn", `inputmode="url" placeholder="linkedin.com/in/yourname"`)}${box("github", "GitHub", `inputmode="url" placeholder="github.com/yourname"`)}${box("link", "Another link to your work", `inputmode="url" placeholder="https://…"`)}</div>${j?.cv ? `<label class="tick top"><input type="checkbox" name="usecv" ${d.usecv ? "checked" : ""}> <span>Send the CV I added when I joined, unless I choose another one here.</span></label>` : ""}
-   <label>Your message to the company<textarea name="note" maxlength="1500" placeholder="Why you want this internship, and something you've done that's close to it">${esc(d.note)}</textarea></label><label class="fax" aria-hidden="true">Fax<input name="fax" tabindex="-1" autocomplete="off"></label>
-   <label class="tick top"><input type="checkbox" name="agree"> <span>I'm 18 or older. Darwaza can store these details and my CV, and share them with ${esc(r.c)} for this internship.</span></label><p class="soft small">You can withdraw them from Applications. We delete them after about 90 days.</p><p class="tag" id="aerr" role="alert"></p><button class="go">Send my application</button></form>`;
-}
-const cvForm = () => `<form class="panel stack" id="addcv" novalidate style="grid-template-columns:minmax(0,1fr)"><h3>Add or replace your CV</h3><label>CV (PDF, up to 1 MB)<input name="cv" type="file" accept="application/pdf,.pdf"></label><p class="tag" id="aerr" role="alert"></p><button class="go">Upload CV</button></form>`;
-function wireCv(r) {
-  const f = $("addcv"); f.onsubmit = async e => { e.preventDefault(); const file = f.elements.cv.files[0]; if (!file || cvProblem(file)) return $("aerr").textContent = cvProblem(file) || "Choose a PDF first."; $("aerr").textContent = ""; let res;
-    await busy(f.querySelector("button"), "Uploading…", async () => { res = await sendCv(state.tracked.find(t => t.id === r.id).token, file); });
-    if (!res.ok) return $("aerr").textContent = res.error; f.reset(); toast("CV uploaded"); };
+const drafts = {};
+function applyForm(r) { // who they are comes from the details they joined with, so this only asks for a message
+  const j = joined(), p = j?.form || {};
+  if (!j?.token) return `<div class="panel stack" id="apply"><h3>Open your private link to apply</h3><p>You joined in another browser. Open Darwaza there, select “Change my details”, and send yourself the private link. Open it here and you can apply.</p></div>`;
+  return `<form class="panel stack" id="apply" novalidate style="grid-template-columns:minmax(0,1fr)"><h3>Apply to ${esc(r.c)}</h3><p><b>${esc(p.name)}</b><br>${esc([p.course, p.college].filter(Boolean).join(", "))}, graduating in ${esc(p.grad)}<br>${esc([p.email, p.phone].filter(Boolean).join(" · "))}<br>${j.cv ? "Your CV will be included." : "No CV added yet."} <a href="${joinLink(r)}">${j.cv ? "Change my details" : "Add a CV or change my details"}</a></p>
+   <label>Your message to the company<textarea name="note" maxlength="1500" placeholder="Why you want this internship, and something you've done that's close to it">${esc(drafts[r.id])}</textarea></label><label class="fax" aria-hidden="true">Fax<input name="fax" tabindex="-1" autocomplete="off"></label>
+   <p class="tag" id="aerr" role="alert"></p><button class="go big">Agree and apply</button><p class="soft small">This shares your details${j.cv ? ", CV" : ""} and message with ${esc(r.c)} for this internship. You can withdraw from Applications. We delete applications after about 90 days.</p></form>`;
 }
 function wireApply(r) {
-  const f = $("apply"), read = () => { const { cv, ...d } = Object.fromEntries(new FormData(f)); return { ...d, agree: f.elements.agree.checked }; }; f.elements.grad.value = (drafts[r.id] || { grad: state.me.grad, ...joined()?.form, ...state.form }).grad || "";
-  if (cvs[r.id]) { const d = new DataTransfer(); d.items.add(cvs[r.id]); f.elements.cv.files = d.files; }   // the form is redrawn when AI writes a message
-  f.elements.cv.onchange = () => { cvs[r.id] = f.elements.cv.files[0]; $("aerr").textContent = cvProblem(cvs[r.id]); };
-  $("toapply").onclick = () => { f.scrollIntoView(); f.elements.name.focus({ preventScroll: true }); };
-  f.oninput = () => { drafts[r.id] = read(); };
-  f.onsubmit = async e => { e.preventDefault(); const file = f.elements.cv.files[0], sent = read(); $("aerr").textContent = cvProblem(file); if (cvProblem(file)) return; let res, up = { ok: true };
-    await busy(f.querySelector("button"), "Sending…", async () => { const saved = !file && sent.usecv ? joined()?.token : ""; res = await trial("apply", { ...sent, post: r.id, join: saved }); if (res.ok && file) up = await sendCv(res.token, file); else if (res.ok && saved && !res.cv) up = { error: "Please choose it here." }; });
+  const f = $("apply"); $("toapply").onclick = () => { f.scrollIntoView(); f.elements?.note.focus({ preventScroll: true }); }; if (!f.elements) return;
+  f.oninput = () => { drafts[r.id] = f.elements.note.value; };
+  f.onsubmit = async e => { e.preventDefault(); $("aerr").textContent = ""; let res;
+    await busy(f.querySelector("button"), "Sending…", async () => { res = await trial("apply", { token: joined()?.token, note: f.elements.note.value, fax: f.elements.fax.value, agree: true, post: r.id }); });
+    if (res.join) { remember(null); location.href = joinLink(r); return; }
     if (!res.ok) return $("aerr").textContent = res.error || "Please try again.";
-    const { note, agree, fax, usecv, ...form } = sent; state.form = form;   // kept in this browser, so the next application is quicker
-    delete drafts[r.id]; delete cvs[r.id]; track(r, "Applied", { token: res.token });
-    if (!up.ok) { drawRole(r, state.tracked.find(t => t.id === r.id)?.kit); $("aerr").textContent = `Your application was sent, but your CV wasn't. ${up.error}`; return $("addcv").scrollIntoView(); }
-    $("kit").close(); toast(`Sent. If ${r.c} is interested, we'll introduce you by email.`); };
+    delete drafts[r.id]; track(r, "Applied", { token: res.token }); $("kit").close(); toast(joined()?.cv && !res.cv ? "Sent, but without your CV. We'll ask you for it if the company wants it." : `Sent. If ${r.c} is interested, we'll introduce you by email.`); };
 }
 let run = 0;
 async function write(r) {
@@ -317,12 +348,12 @@ $("kx").onclick = () => $("kit").close(); $("kit").addEventListener("close", () 
 $("copyrate").onclick = () => { const s = results(); copy(`Darwaza results: ${s.sent} sent, ${s.back} replies, ${s.talks} interviews or offers.`, "Results copied"); };
 $("offer").oninput = () => drawFlags();
 $("profile").onsubmit = e => { e.preventDefault(); if (!loaded) return;
-  if (inputsEmpty()) { $("field").focus(); return toast("Choose a field first, so AI knows what to look for."); }
+  if (inputsEmpty()) { $("tune").open = true; $("field").focus(); return toast("Choose a field first, so AI knows what to look for."); }
   pickFive(false); };
 const inputsEmpty = () => (!state.me.field || state.me.field === FIELDS[0]) && !["skills", "course", "about"].some(k => (state.me[k] || "").trim());
 $("last").onclick = () => { location.hash = "picks"; };
 $("tell").href = `https://wa.me/?text=${encodeURIComponent(`Darwaza shows internships in India and the Gulf, and which ones you can apply for. It reads employers' posts and shows the line that matters. Free, no account needed: ${location.origin}${location.pathname}`)}`; $("tell").hidden = !!claudeAI;
-$("tell-here").href = `https://wa.me/?text=${encodeURIComponent(`Internships you can apply to directly on Darwaza. Send one short form and we introduce you to the company. Free for students: ${new URL("apply", location.href)}`)}`; $("tell-here").hidden = !!claudeAI;
+$("tell-here").href = `https://wa.me/?text=${encodeURIComponent(`Internships you can apply to directly on Darwaza. Join free, send one message, and we introduce you to the company. Free for students: ${new URL("apply", location.href)}`)}`; $("tell-here").hidden = !!claudeAI;
 $("fill").onclick = () => { const resume = $("about").value.trim(); if (resume.length < 40) return toast("Paste your resume text first"); busy($("fill"), "Reading your resume…", async () => {
   try { const r = await ai("resume", { resume: resume.slice(0, 8000) }), keys = ["name", "course", "skills", "about"], before = { ...state.me };
     const put = m => { for (const k of keys) $(k).value = state.me[k] = m[k] || ""; save(); draw(); };
@@ -334,19 +365,20 @@ $("check").onclick = () => { const offer = $("offer").value.trim(); if (!offer) 
     drawFlags(`<h3>${f.length && v === "No obvious red flags" ? "Be careful" : v}</h3>${listOf(Array.isArray(r.reasons) ? r.reasons : [])}<p><b>Ask them:</b> ${esc(r.reply)}</p>${f.length ? "<p><b>Also spotted by our rules:</b></p>" : ""}`);
   } catch (e) { drawFlags(); toast(e.busy ? AI_BUSY : "AI is not working right now, so only the basic check ran."); } }); };
 function route() {
-  let h = location.hash.slice(1); if (h === "picks" && loaded && !picking && !savedPicks().length && state.picks?.list.length !== 0) { history.replaceState(null, "", "#find"); h = "find"; }
+  let h = location.hash.slice(1); if (h === "picks" && !member()) { history.replaceState(null, "", "#find"); h = "find"; } if (h === "picks" && loaded && !picking && !savedPicks().length && state.picks?.list.length !== 0) { history.replaceState(null, "", "#find"); h = "find"; }
   const v = VIEWS.includes(h) ? h : /^role-dw\d/.test(h) ? "apply-here" : "find";
   for (const s of VIEWS) { $("v-" + s).hidden = s !== v; const a = document.querySelector(`nav a[href="#${s}"]`); if (a) (v === "picks" ? s === "find" : s === v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); }
-  $("join-top").hidden = !!claudeAI || v === "find" || v === "apply-here";   // these two pages have a bigger invitation
   if (h.startsWith("role-")) { if (!loaded) return; const r = find(h.slice(5)); r ? openRole(r) : toast("That internship is no longer listed. Here are today's."); }
   else scrollTo(0, 0);
   if (v === "picks" && !picking) drawPicks();
 }
 function drawJoin() {
-  const j = joined();
-  for (const el of document.querySelectorAll("[data-join]")) { el.hidden = !!claudeAI; el.classList.toggle("in", !!j); el.innerHTML = j ? `<p>You've joined${j.form?.name ? `, ${esc(j.form.name.trim().split(" ")[0])}` : ""}. We'll contact you when something fits. <a href="join.html">Change my details</a></p>` : `<div><h2>Hear about internships that fit you</h2><p>Tell us what you want. We'll contact you when a company needs someone like you.</p></div><a class="btn go" href="join.html">Join free</a>`; }
-  $("join-top").textContent = j ? "My details" : "Join free";
-  if (j?.form) { const f = j.form, from = { name: f.name, grad: f.grad, field: f.field, skills: f.skills, course: [f.course, f.college].filter(Boolean).join(", ") }; for (const k in from) if (from[k] && (!state.me[k] || k === "field" && state.me[k] === FIELDS[0])) $(k).value = state.me[k] = from[k]; save(); }
+  const j = joined(), first = esc(j?.form?.name?.trim().split(" ")[0]); $("visitor").hidden = member(); $("member").hidden = !member();
+  for (const el of document.querySelectorAll("[data-join]")) { el.hidden = !!claudeAI; el.classList.toggle("in", !!j); el.innerHTML = j ? `<p>You've joined${first ? `, ${first}` : ""}. We'll contact you when something fits. <a href="join.html">Change my details</a></p>` : `<div><h2>Join to apply</h2><p>It takes about a minute. We'll also tell you when a company needs someone like you.</p></div><a class="btn go" href="join.html">Join free</a>`; }
+  $("join-top").textContent = j ? "My details" : "Join free"; $("join-top").hidden = !!claudeAI;
+  if (j?.form && (j.at || 1) !== state.synced) { // the details they joined with decide what they see
+    const f = j.form, from = { name: f.name, grad: f.grad, field: f.field, level: f.level, where: f.place === "gulf" ? PLACES[0] : f.place ? "India" : "", skills: f.skills, course: [f.course, f.college].filter(Boolean).join(", ") }; for (const k in from) if (from[k]) $(k).value = state.me[k] = from[k]; state.synced = j.at || 1; save(); }
+  if (!member() && !loaded) drawVisitor();
 }
 drawJoin(); addEventListener("pageshow", e => { if (e.persisted) drawJoin(); });
 addEventListener("hashchange", route); route(); drawTracked();
@@ -357,5 +389,5 @@ try {
   const res = await fetch("jobs.json"); if (!res.ok) throw new Error(res.status);
   const d = await res.json(); roles = [...await direct, ...d.internships.filter(r => !r.e || r.e >= localDay())]; pitches = d.pitches.map(r => ({ ...r, pitch: true })); loaded = true;
   if (state.seen) { const was = new Set(state.seen); fresh = new Set(roles.filter(r => !was.has(r.id)).map(r => r.id)); if (fresh.size) toast(`${fresh.size} new internship${fresh.size === 1 ? "" : "s"} since your last visit`); }
-  state.seen = roles.map(r => r.id); save(); $("door").classList.add("open"); draw(); drawTracked(); route();
-} catch (e) { console.error(e); $("lead").textContent = "Today's internships didn't load. Please refresh the page."; }
+  state.seen = roles.map(r => r.id); save(); draw(); drawTracked(); route();
+} catch (e) { console.error(e); $("lead").textContent = $("front-p").textContent = "Today's internships didn't load. Please refresh the page."; }
