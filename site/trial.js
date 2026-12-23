@@ -3,6 +3,8 @@ import { flags } from "./scam.js";
 export const FIELDS = ["Software", "Data & AI", "Marketing", "Finance", "Design", "People & HR", "Sales", "Operations", "Product", "Core engineering & science", "Hospitality", "Law & policy"];
 export const APPLICANT = { new: "New", introduced: "Introduced", interview: "Interview", selected: "Selected", declined: "Not selected" };
 export const POST = { pending: "Waiting for you", live: "Live", closed: "Closed" };
+// The Gulf is hidden for now. Change to true to show its internships and choices again. The daily update still collects them.
+export const GULF_ON = false;
 export const KEEP_DAYS = 90;
 // Optional paid help. Nothing is paid on the site: the owner emails the student, and does the work by hand.
 export const HELP_PRICE = 499, HELP_A_WEEK = 5, HELP = { new: "Asked for help", emailed: "Waiting for payment", paid: "Paid, work to do", done: "Done" };

@@ -4,7 +4,7 @@ import { candidates, daysTo, score as base } from "./match.js";
 import { flags } from "./scam.js";
 import { fit, LABEL } from "./fit.js";
 import { joined, remember, trial } from "./send.js";
-import { HELP_PRICE } from "./trial.js";
+import { GULF_ON, HELP_PRICE } from "./trial.js";
 import { calm, countTo, mine, morph, still, typing } from "./motion.js";
 import { PROGRAMMES } from "./programmes.js";
 
@@ -13,7 +13,7 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const link = u => /^https:\/\//.test(u) ? esc(u) : "#";
 const GULF = ["UAE", "Saudi Arabia", "Qatar", "Kuwait", "Bahrain", "Oman"];
 const FIELDS = ["Any field", "Software", "Data & AI", "Marketing", "Finance", "Design", "People & HR", "Sales", "Operations", "Product", "Core engineering & science", "Hospitality", "Law & policy", "Campus ambassador"];
-const PLACES = ["India and the Gulf", "India", "Anywhere in the Gulf", ...GULF, "Bengaluru", "Mumbai", "Delhi NCR", "Hyderabad", "Pune", "Chennai", "Remote"];
+const CITIES = ["Bengaluru", "Mumbai", "Delhi NCR", "Hyderabad", "Pune", "Chennai", "Remote"], PLACES = [...(GULF_ON ? ["India and the Gulf", "India", "Anywhere in the Gulf", ...GULF] : ["India"]), ...CITIES];
 const STATUS = ["Saved", "Applied", "Got a reply", "Interview", "Offer", "No reply", "Rejected"];
 const REPLIED = ["Got a reply", "Interview", "Offer", "Rejected"];
 const INPUTS = ["level", "grad", "exp", "home", "field", "where", "skills", "name", "course", "about"];
@@ -38,6 +38,7 @@ try {
   }
 } catch {}
 if (!TABS.includes(state.tab)) state.tab = "open";
+if (!GULF_ON) { if (state.me.where && !PLACES.includes(state.me.where)) state.me.where = PLACES[0]; if (state.me.home) state.me.home = "india"; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 
 /* ---------- AI: Claude inside claude.ai, otherwise our own free endpoint ---------- */
@@ -117,7 +118,7 @@ const programme = p => `<li><h3>${esc(p.name)}</h3><p class="soft">${esc(p.place
 function draw() {
   if (!loaded) return;
   if (!member()) { drawDirect(roles.filter(r => r.s === "darwaza")); return drawVisitor(); }
-  const g = groups(), open = PROGRAMMES.filter(p => !p.to || p.to >= localDay());
+  const g = groups(), open = PROGRAMMES.filter(p => (GULF_ON || !p.gulf) && (!p.to || p.to >= localDay()));
   $("t-pitch").hidden = !g.pitch.length; if (state.tab === "pitch" && !g.pitch.length) state.tab = "open";
   for (const t of ["open", "ask", "no"]) { $("t-" + t).textContent = `${LABEL[t]} ${g[t].length}`; $("t-" + t).setAttribute("aria-selected", state.tab === t); }
   drawDirect(g.direct);
@@ -151,7 +152,7 @@ function drawVisitor() {
   if (!loaded) return; drawListing();
   const tiles = (id, key, all, has, art) => { $(id).innerHTML = all.map(v => [v, roles.filter(r => has(r, v)).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([v, n], i) => `<li style="--i:${i}"><button data-${key}="${esc(v)}" data-f="${key === "lookf" ? esc(v) : ""}">${art}<span>${esc(NICK[v] || v)}</span><small>${n.toLocaleString("en-IN")}</small></button></li>`).join(""); };
   tiles("fields", "lookf", FIELDS.slice(1), (r, v) => r.f === v, `<i class="mini" aria-hidden="true"></i>`);
-  tiles("places", "lookp", PLACES.slice(3), (r, v) => inPlace(r, v), `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c5-5.500 7-8.500 7-11.500a7 7 0 0 0-14 0C5 12.500 7 15.500 12 21ZM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z"/></svg>`);
+  tiles("places", "lookp", [...(GULF_ON ? GULF : []), ...CITIES], (r, v) => inPlace(r, v), `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c5-5.500 7-8.500 7-11.500a7 7 0 0 0-14 0C5 12.500 7 15.500 12 21ZM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z"/></svg>`);
   if (!$("ticker").hidden) return; const seen = new Set(), paid = roles.filter(r => r.x?.pay?.amt && fit(r, UG).v === "open").sort((a, b) => rankOf(b) - rankOf(a)).filter(r => !seen.has(r.c) && seen.add(r.c));
   const run = paid.slice(0, 16).map(r => `<li data-f="${esc(r.f)}">${esc(r.t.slice(0, 44))} <small>${esc(payOf(r))}</small></li>`).join(""); $("ticker").querySelector("ul").innerHTML = run + run; $("ticker").hidden = !run; stillLabel();
   const mix = new Set(); $("scene").innerHTML = paid.filter(r => !mix.has(r.f) && mix.add(r.f)).slice(0, 3).map(r => `<li>${tile(r)}<div><b>${esc(r.t)}</b><small>${esc(payOf(r))}</small></div></li>`).join("");
@@ -400,8 +401,9 @@ $("profile").onsubmit = e => { e.preventDefault(); if (!loaded) return;
   if (inputsEmpty()) { $("tune").open = true; $("field").focus(); return toast("Choose a field first, so AI knows what to look for."); }
   pickFive(false); };
 const inputsEmpty = () => (!state.me.field || state.me.field === FIELDS[0]) && !["skills", "course", "about"].some(k => (state.me[k] || "").trim());
+$("home").parentElement.hidden = !GULF_ON;
 $("last").onclick = () => { location.hash = "picks"; };
-$("tell").href = `https://wa.me/?text=${encodeURIComponent(`Darwaza shows internships in India and the Gulf, and which ones you can apply for. It reads employers' posts and shows the line that matters. Free, no account needed: ${location.origin}${location.pathname}`)}`; $("tell").hidden = !!claudeAI;
+$("tell").href = `https://wa.me/?text=${encodeURIComponent(`Darwaza shows internships in India, and which ones you can apply for. It reads employers' posts and shows the line that matters. Free, no account needed: ${location.origin}${location.pathname}`)}`; $("tell").hidden = !!claudeAI;
 $("tell-here").href = `https://wa.me/?text=${encodeURIComponent(`Internships you can apply to directly on Darwaza. Join free, send one message, and we introduce you to the company. Free for students: ${new URL("apply", location.href)}`)}`; $("tell-here").hidden = !!claudeAI;
 $("fill").onclick = () => { const resume = $("about").value.trim(); if (resume.length < 40) return toast("Paste your resume text first"); busy($("fill"), "Reading your resume…", async () => {
   try { const r = await ai("resume", { resume: resume.slice(0, 8000) }), keys = ["name", "course", "skills", "about"], before = { ...state.me };
@@ -436,7 +438,7 @@ addEventListener("claude:export", e => { const g = groups(); e.detail.setRows("#
 try {
   const direct = claudeAI ? [] : fetch("api/trial", { signal: AbortSignal.timeout(4000) }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => d.posts.slice()).catch(() => { directOk = false; return []; });
   const res = await fetch("jobs.json"); if (!res.ok) throw new Error(res.status);
-  const d = await res.json(); roles = [...await direct, ...d.internships.filter(r => !r.e || r.e >= localDay())]; pitches = d.pitches.map(r => ({ ...r, pitch: true })); loaded = true;
+  const d = await res.json(), here = r => GULF_ON || r.n === "India"; roles = [...await direct, ...d.internships.filter(r => here(r) && (!r.e || r.e >= localDay()))]; pitches = d.pitches.filter(here).map(r => ({ ...r, pitch: true })); loaded = true;
   if (state.seen) { const was = new Set(state.seen); fresh = new Set(roles.filter(r => !was.has(r.id)).map(r => r.id)); if (fresh.size) toast(`${fresh.size} new internship${fresh.size === 1 ? "" : "s"} since your last visit`); }
   state.seen = roles.map(r => r.id); save(); draw(); drawTracked(); route();
 } catch (e) { console.error(e); $("lead").textContent = $("v-count").textContent = "Today's internships didn't load. Please refresh the page."; }

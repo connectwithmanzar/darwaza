@@ -13,7 +13,7 @@ $("go").onclick = async () => {
     const d = await (await fetch("jobs.json")).json(), today = d.updated.slice(0, 10);
     for (const s of STUDENTS) {
       $("sum").textContent = `Checking student ${++asked} of ${STUDENTS.length}…`; add($("out"), "h2", s.say); log.push("", s.say);
-      const w = s.me.where, list = candidates(d.internships.filter(r => r.f === s.me.field && (w === "India" ? r.n === "India" : w === "Anywhere in the Gulf" ? r.n !== "India" : true)), s.me, { today, taste: taste(s.nope) }), data = pickRequest(list, s.me, s.nope);
+      const w = s.me.where, list = candidates(d.internships.filter(r => r.f === s.me.field && r.n === w), s.me, { today, taste: taste(s.nope) }), data = pickRequest(list, s.me, s.nope);
       const res = await fetch("api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: "picks", data }) }).catch(() => null);
       if (!res?.ok) { failed++; const m = `AI did not answer (${res?.status || "no connection"})`; add($("out"), "p", m, "bad"); log.push(m); continue; }
       const model = res.headers.get("X-AI-Model"); const missed = res.headers.get("X-AI-Missed"), note = `Model: ${!model ? "unknown" : /70b/.test(model) ? "strong" : "small"}${missed ? `, after the other one failed: ${missed}` : ""}`; add($("out"), "p", note); log.push(note); models.add(!model ? "unknown" : /70b/.test(model) ? "strong" : "small"); const raw = await res.json(), ul = add($("out"), "ul", "");

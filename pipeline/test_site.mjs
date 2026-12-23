@@ -100,7 +100,7 @@ test("learns from what the student turned down", () => {
 test("made-up students get a sensible shortlist from the live list", () => {
   const d = JSON.parse(fs.readFileSync(new URL("../site/jobs.json", import.meta.url))), today = d.updated.slice(0, 10);
   for (const s of STUDENTS) {
-    const near = r => s.me.where === "India" ? r.n === "India" : s.me.where === "Anywhere in the Gulf" ? r.n !== "India" : true;
+    const near = r => r.n === s.me.where;
     const list = candidates(d.internships.filter(r => r.f === s.me.field && near(r)), s.me, { today, taste: taste(s.nope) }), wrong = list.filter(r => s.avoid.test(r.t));
     assert.ok(list.length >= 5, s.say); assert.ok(wrong.length <= 2, `${s.say}: ${wrong.map(r => r.t)}`); assert.ok(list.every(r => fit(r, s.me).v !== "no"));
     assert.ok(JSON.stringify({ task: "picks", data: pickRequest(list, { ...s.me, about: "x".repeat(9000) }, s.nope) }).length < 19000);
