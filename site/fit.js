@@ -2,10 +2,17 @@
 const text = m => m % 12 || !m ? `${m} month${m === 1 ? "" : "s"}` : `${m / 12} year${m === 12 ? "" : "s"}`;
 // A student in their final year in December 2026 graduates in 2027: the academic year turns over in July.
 const finalYear = (d = new Date()) => d.getFullYear() + (d.getMonth() >= 6 ? 1 : 0);
+// Industrial training and articleship are stages of the chartered accountancy (CA) course, so other students can't take them.
+const CA_ONLY = /\bCA\b.{0,20}(industrial|trainee|intern)|industrial trainee \(CA\)|^article (trainee|assistant)|management trainee\W+chartered accountant/i, CA_QUOTE = /\bcleared CA\b|pursuing (the )?CA\b|^a CA student/i;
+const isCA = me => /\b(CA|ICAI|chartered|articleship)\b/i.test([me.course, me.skills, me.about].filter(Boolean).join(", "));
 export function fit(r, me, today) {
   const x = r.x || {}, no = [], ask = [], yes = [], gulf = r.n !== "India", home = me.home || "india", level = me.level || "ug", exp = +me.exp || 0, grad = +me.grad || 0;
   if (x.national && home !== "national") no.push({ t: "Only for citizens of that country", q: x.national.q });
   if (x.exp?.v > exp) (x.exp.soft ? ask : no).push({ t: `${x.exp.soft ? "Prefers" : "Asks for"} ${text(x.exp.v)} of experience`, q: x.exp.q });
+  if (!isCA(me)) {
+    if (CA_ONLY.test(r.t || "") || CA_QUOTE.test(x.student?.q || "")) no.push({ t: "For chartered accountancy (CA) students. If that's you, add CA to your course", q: x.student?.q });
+    else if (/industrial trainee/i.test(r.t || "")) ask.push({ t: "Industrial training is usually for chartered accountancy (CA) students" });
+  }
   if (x.level?.v === "phd" && level !== "phd") no.push({ t: "For PhD students", q: x.level.q });
   if (x.level?.v === "pg" && level === "ug") no.push({ t: "For master's students or postgraduates", q: x.level.q });
   if (x.grad && grad) { const [a, b] = x.grad.v; if (grad < a || grad > b) no.push({ t: `For students graduating ${a === b ? "in " + a : b === 2099 ? "in " + a + " or later" : "in " + a + " to " + b}`, q: x.grad.q }); else yes.push({ t: "Your graduation year fits", q: x.grad.q }); }

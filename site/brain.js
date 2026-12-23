@@ -21,6 +21,8 @@ export function honestWhy(why, me, r, extra = "") {
   }
   const studies = why.match(/\b(?:you(?:'re| are)? (?:study|studying|studied|major(?:ing)? in)|your (?:studies|degree|course|coursework|background) in|as an? )\s*([a-z&/ .-]+?)(?: student\b|,|\.|;| and | which | so | at |$)/i);
   if (studies && !/^(student|beginner|fresher|graduate|intern)/i.test(studies[1]) && !studies[1].toLowerCase().split(/[^a-z]+/).some(w => w.length > 3 && !/^(year|final|first|second|third|student|college|this|with|that)$/.test(w) && mine.toLowerCase().includes(w.slice(0, 6)))) return false;
+  const owned = why.match(/(?:\bthe|\byour|\buses|\busing) ([a-z0-9&,+#./ -]+?) you(?:'ve| have)? (?:already )?(?:have|know|got|gave|learnt|learned)\b/i); // "the finance skills you already have"
+  if (owned && !owned[1].split(/,| and | & /).every(part => part.toLowerCase().replace(/[^a-z0-9+#. ]/g, "").split(/\s+/).some(w => w.length > 1 && !/^(the|your|skills?|knowledge|experience|basic|some|in|of|background)$/.test(w) && mine.toLowerCase().includes(w.slice(0, 7))))) return false;
   if (!mine.trim() && /\byour (\w+ )?(skills?|experience|background|knowledge|coursework|degree in|projects?|expertise|passion|studies)\b/i.test(why)) return false;
   if (!(+me.exp > 0) && !/\b(experience|worked|intern)/i.test(me.about || "") && /\byour (\w+ ){0,2}experience\b/i.test(why)) return false;
   const seen = new Set(numbers(known)); return numbers(why).every(n => seen.has(n));

@@ -116,3 +116,15 @@ test("AI reasons must help, not just be true (from a real run on 23 December 202
   for (const [w, r] of [["You'd help build and maintain Python applications, which uses the Python you already have.", py], ["You'd make social media posts, flyers and banners, a good use of your Canva skills.", gd], ["You'd work on manufacturing tasks for a live project, close to your mechanical course.", weld]]) assert.ok(usefulWhy(w, r), w);
   const pay = amt => ({ ...ROLE, id: amt, c: amt, x: { ...ROLE.x, pay: { v: "paid", amt } } }), ids = candidates([pay("₹1,000–2,000 a month"), pay("₹10,000–15,000 a month")], { field: "Data & AI" }, { today: "2026-12-22" }).map(r => r.id); assert.match(ids[0], /15,000/);
 });
+
+test("skills AI says you already have must be yours (second real run)", () => {
+  const ok = (w, me) => honestWhy(w, me, { ...ROLE, x: { ...ROLE.x, work: ["Generate client interest, develop manufacturing activities, design social posts, use React"] } });
+  assert.ok(!ok("You'd generate prospective client interest, which uses the finance skills you already have.", { field: "Finance" }));
+  assert.ok(!ok("You'd analyse data, which uses the Excel you already have.", { skills: "SQL" })); assert.ok(!ok("You'd analyse data, which uses the SQL and Excel you already have.", { skills: "SQL" }));
+  for (const [w, me] of [["You'd develop manufacturing activities, which uses the mechanical skills you already have.", { course: "B.E. mechanical" }], ["You'd create posts, which uses the Figma and Canva you already have.", { skills: "Figma, Canva" }], ["You'd work on frontend activities, which uses the React and Python you already have.", { skills: "Python, React" }], ["You'd learn invoice entry and approvals.", {}]]) assert.ok(ok(w, me), w);
+});
+test("chartered accountancy training", () => {
+  const v = (t, q, me = {}) => fit({ n: "India", t, x: { student: { v: true, q } } }, me).v, hsbc = "Cleared CA Intermediate (both groups) and currently pursuing final CA";
+  assert.equal(v("CA Industrial Trainee (12 Months)", hsbc, { course: "BCom" }), "no"); assert.equal(v("CA Industrial Trainee (12 Months)", hsbc, { course: "CA Inter" }), "open"); assert.equal(v("Article Trainee - Valuations", "Students"), "no");
+  assert.equal(v("Industrial Trainee - Valuation", "Students"), "ask"); assert.equal(v("Finance Intern", "B.Com, M.Com, CA Inter, or related commerce background"), "open"); assert.equal(v("Trainee / Assistant | CMA Inter / Articleship / Fresher", "Students"), "open"); assert.equal(v("Apprentice, California (CA) office", "Students"), "open");
+});
