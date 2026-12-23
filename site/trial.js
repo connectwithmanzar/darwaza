@@ -24,13 +24,27 @@ export function readPost(d, today) {
 const profile = (v, host, path) => { const s = one(v, 300); if (!s) return ""; const u = web(/^@?[\w-]+$/.test(s) ? host + path + s.replace("@", "") : s); return u && new RegExp(`(^|\\.)${host.replace(".", "\\.")}$`).test(new URL(u).hostname) ? u : null; };   // a username is enough; null means it is something else
 export const CV_BYTES = 1e6, CV_TEXT = 1333400;   // the free database holds up to 2 MB in one place, and a PDF grows by a third when stored as text
 export const isPdf = text => text.startsWith("JVBERi0") && text.length <= CV_TEXT;   // "%PDF-" once encoded
-export function readApplication(d) {
+function person(d) { // what applying and joining both ask for
   const digits = one(d.phone, 25).replace(/[^\d+]/g, "").replace(/(?!^)\+/g, ""), phone = /^\d{10}$/.test(digits) ? "+91" + digits : digits;
-  const v = { name: one(d.name, 80), email: email(d.email), phone, city: one(d.city, 60), country: one(d.country, 60), college: one(d.college, 120), course: one(d.course, 120), grad: one(d.grad, 4), github: profile(d.github, "github.com", "/"), linkedin: profile(d.linkedin, "linkedin.com", "/in/"), link: one(d.link, 300) ? web(d.link) : "", note: many(d.note, 1500) };
+  const v = { name: one(d.name, 80), email: email(d.email), phone, city: one(d.city, 60), country: one(d.country, 60), college: one(d.college, 120), course: one(d.course, 120), grad: one(d.grad, 4), linkedin: profile(d.linkedin, "linkedin.com", "/in/") };
   const error = v.name.length < 2 ? "Add your name." : !v.email ? "Check your email address." : phone && !/^\+?\d{10,15}$/.test(phone) ? "Check your phone number, or leave it empty." : !v.city ? "Add your city." : !v.country ? "Add your country." : v.college.length < 2 ? "Add your college." : v.course.length < 2 ? "Add your course." : !/^20\d\d$/.test(v.grad) ? "Choose your graduation year."
-    : v.github === null ? "Check your GitHub link, or leave it empty." : v.linkedin === null ? "Check your LinkedIn link, or leave it empty." : one(d.link, 300) && !v.link ? "Check the link to your work, or leave it empty." : v.note.length < 20 ? "Write a short message to the company." : d.agree !== true ? "Please tick the box so we can share your details with this company." : "";
+    : v.linkedin === null ? "Check your LinkedIn link, or leave it empty." : "";
+  return { v, error };
+}
+export function readApplication(d) {
+  const p = person(d), v = { ...p.v, github: profile(d.github, "github.com", "/"), link: one(d.link, 300) ? web(d.link) : "", note: many(d.note, 1500) };
+  const error = p.error || (v.github === null ? "Check your GitHub link, or leave it empty." : one(d.link, 300) && !v.link ? "Check the link to your work, or leave it empty." : v.note.length < 20 ? "Write a short message to the company." : d.agree !== true ? "Please tick the box so we can share your details with this company." : "");
   return error ? { error } : { value: v };
 }
+export const ANY = "Any field", WHERE = { any: "Anywhere in India", remote: "My city, or from home", city: "My city only" }, JOIN_DAYS = 365;
+export function readStudent(d) {
+  const p = person(d), v = { ...p.v, field: d.field, place: d.place, skills: one(d.skills, 200) };
+  const error = p.error || (v.field !== ANY && !FIELDS.includes(v.field) ? "Choose the field you want." : !Object.hasOwn(WHERE, v.place) ? "Choose where you can work." : d.agree !== true ? "Please tick the box so we can keep your details and contact you." : "");
+  return error ? { error } : { value: v };
+}
+const AREAS = [["delhi ncr", /delhi|noida|gurugram|gurgaon|ghaziabad|faridabad/], ["mumbai", /mumbai|bombay|thane/], ["bengaluru", /bengaluru|bangalore/], ["kolkata", /kolkata|calcutta/], ["chennai", /chennai|madras/]];
+const area = c => { const s = one(c, 60).toLowerCase(); return AREAS.find(([, r]) => r.test(s))?.[0] || s; };
+export const suits = (post, s) => (s.field === ANY || s.field === post.field) && (s.place === "any" || !!post.remote && s.place === "remote" || !!post.city && area(post.city) === area(s.city));
 // The public version of a post, in the same shape as every other internship. It never contains the contact's name or email.
 export const toRole = p => ({ id: "dw" + p.id, s: "darwaza", c: p.company, t: p.title, city: p.city, n: "India", f: p.field, u: p.website, d: p.created.slice(0, 10), e: p.closes, r: !!p.remote,
   x: { student: { v: true, q: p.who }, pay: p.stipend > 0 ? { v: "paid", amt: `₹${p.stipend.toLocaleString("en-IN")} a month` } : { v: "unpaid" }, duration: { v: `${p.months} month${p.months === 1 ? "" : "s"}` }, skills: p.skills.split(",").map(s => s.trim()).filter(Boolean).slice(0, 7), work: p.work.split("\n") } });

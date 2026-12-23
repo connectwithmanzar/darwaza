@@ -11,3 +11,6 @@ button,.btn{border:1px solid var(--teal);background:none;color:var(--teal);paddi
 .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px}.acts{display:flex;flex-wrap:wrap;gap:8px}.acts select{width:auto}.person{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:6px}ul{margin:0;padding-left:20px}.note{white-space:pre-wrap}
 .fax{position:absolute;left:-9999px}
 @media(max-width:480px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+input[type=file]{padding:6px 8px}input[type=file]::file-selector-button{font:inherit;font-size:15px;border:0;border-radius:7px;padding:5px 10px;margin-right:10px;background:var(--line);color:var(--ink)}
+.tabs button[aria-pressed=true]{background:var(--teal);color:var(--tealink)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--teal);text-decoration:underline;text-underline-offset:4px}

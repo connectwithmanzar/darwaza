@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Hind:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="trial.css">
+<title>Join Darwaza free</title><meta name="description" content="Tell us what internship you want. We'll contact you when a company needs someone like you. Free for students."><meta property="og:title" content="Join Darwaza free"><meta property="og:description" content="Tell us what internship you want. We'll contact you when a company needs someone like you. Free for students."></head><body>
+<header><a href="./">← Darwaza</a></header><main>
+<div id="top" class="stack"><h1 id="h">Join free</h1><p id="intro">Tell us what you want. We'll contact you when a company posts an internship that fits. It takes about a minute, and there's no password.</p></div>
+<form id="f" novalidate>
+ <h2>What you want</h2><div class="grid">
+  <label>Field<select name="field" id="field"><option value="">Choose a field</option></select></label>
+  <label>Where can you work?<select name="place" id="place"></select></label>
+  <label class="wide">Skills (optional)<input name="skills" placeholder="Excel, Canva, Python" maxlength="200"></label></div>
+ <h2>About you</h2><div class="grid">
+  <label>Your name<input name="name" autocomplete="name" maxlength="80"></label>
+  <label>Email<input name="email" type="email" autocomplete="email"></label>
+  <label>WhatsApp number (optional)<input name="phone" type="tel" autocomplete="tel"></label>
+  <label>City you live in<input name="city" autocomplete="address-level2" maxlength="60"></label>
+  <label>Country<input name="country" autocomplete="country-name" maxlength="60"></label>
+  <label>College<input name="college" autocomplete="organization" placeholder="Delhi University" maxlength="120"></label>
+  <label>Course<input name="course" placeholder="BCom" maxlength="120"></label>
+  <label>Graduating in<select name="grad" id="grad"><option value="">Choose year</option></select></label>
+  <label>LinkedIn (optional)<input name="linkedin" inputmode="url" placeholder="linkedin.com/in/yourname"></label>
+  <label><span id="cvl">CV (optional, PDF up to 1 MB)</span><input name="cv" type="file" accept="application/pdf,.pdf"></label></div>
+ <label class="fax" aria-hidden="true">Fax<input name="fax" tabindex="-1" autocomplete="off"></label>
+ <label class="tick"><input type="checkbox" name="agree"> <span>I'm 18 or older. Darwaza can keep these details and contact me about internships.</span></label>
+ <p class="small soft">Only Darwaza sees this. We don't give your details to a company unless you apply. You can delete them here at any time, and we delete them a year after your last change.</p>
+ <p class="error" id="err" role="alert"></p><div class="acts"><button class="go" id="send">Join free</button><button type="button" class="bad" id="leave" hidden>Delete my details</button></div>
+</form>
+<div id="done" class="panel" hidden><h2 tabindex="-1" id="dh"></h2><p id="dp"></p><p class="error" id="derr" role="alert"></p><div class="acts"><a class="btn go" href="./#apply-here">See who's hiring here</a><a class="btn" href="./">Find other internships</a></div></div>
+</main><script type="module">
+import { ANY, FIELDS, splitCourse, WHERE } from "./trial.js"; import { cvProblem, joined, remember, sendCv, trial } from "./send.js"; const $ = id => document.getElementById(id), f = $("f"), el = f.elements;
+for (const x of [...FIELDS, ANY]) $("field").add(new Option(x, x)); for (const [k, v] of Object.entries(WHERE)) $("place").add(new Option(v, k)); const y = new Date().getFullYear(); for (let i = y - 2; i < y + 6; i++) $("grad").add(new Option(i, i));
+let j = joined(), app = {}; try { app = JSON.parse(localStorage.getItem("darwaza2")) || {}; } catch {}
+const me = app.me || {}, start = { country: me.home && me.home !== "india" ? "" : "India", place: "any", field: FIELDS.includes(me.field) ? me.field : "", name: me.name, grad: me.grad, skills: me.skills, ...splitCourse(me.course), ...app.form, ...j?.form };
+for (const k in start) if (el[k] && start[k] && el[k].type !== "file") el[k].value = start[k];
+function look() { $("h").textContent = j ? "Your details" : "Join free"; $("intro").textContent = j ? "You've joined. Change anything here, then save." : "Tell us what you want. We'll contact you when a company posts an internship that fits. It takes about a minute, and there's no password."; $("send").textContent = j ? "Save changes" : "Join free"; $("leave").hidden = !j; $("cvl").textContent = j?.cv ? "Replace your CV (PDF, up to 1 MB)" : "CV (optional, PDF up to 1 MB)"; el.agree.checked = !!j; } look();
+function finish(title, text) { $("top").hidden = f.hidden = true; $("done").hidden = false; $("dh").textContent = title; $("dp").textContent = text; $("dh").focus(); scrollTo(0, 0); }
+f.onsubmit = async e => { e.preventDefault(); const { cv, agree, ...d } = Object.fromEntries(new FormData(f)), file = el.cv.files[0]; $("err").textContent = cvProblem(file); if (cvProblem(file)) return;
+  const was = !!j; $("send").disabled = true; $("send").textContent = "Sending…"; const r = await trial("join", { ...d, agree: el.agree.checked, token: j?.token });
+  if (!r.ok) { $("send").disabled = false; $("send").textContent = was ? "Save changes" : "Join free"; return $("err").textContent = r.error || "Please try again."; }
+  const { fax, ...form } = d; j = { token: r.token, cv: !!j?.cv, form }; remember(j); const up = file ? await sendCv(r.token, file, "student") : { ok: true }; if (file && up.ok) { j.cv = true; remember(j); }
+  $("send").disabled = false; look(); if (!up.ok) { el.cv.focus(); return $("err").textContent = `Your details are saved, but your CV isn't. ${up.error}`; }
+  finish(was ? "Your changes are saved" : `You're in, ${form.name.trim().split(" ")[0]}`, was ? "We'll use these details from now on." : "We'll contact you by email or WhatsApp when something fits. You don't have to wait: you can apply to any internship now."); };
+$("leave").onclick = async () => { const b = $("leave"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Delete for good?"; return; } b.disabled = true; const r = await trial("leave", { token: j.token }); b.disabled = false; if (!r.ok) return $("err").textContent = r.error; remember(null); finish("Your details are deleted", "We won't contact you again. Applications you already sent are separate, and you can withdraw them from Applications."); };
+</script></body></html>

@@ -3,14 +3,14 @@
 <header><a href="./">← Darwaza</a></header><main>
 <h1>Manage internships</h1>
 <form id="login" class="panel"><label>Password<input id="key" type="password" autocomplete="current-password"></label><p class="error" id="err" role="alert"></p><button class="go">Open</button></form>
-<div id="app" class="stack" hidden><div class="acts"><a class="btn" href="post.html" target="_blank">Add an internship</a><button id="fresh">Refresh</button><button id="out">Lock</button></div><p id="sum" role="status"></p><div id="list" class="stack"></div></div>
+<div id="app" class="stack" hidden><div class="acts"><a class="btn" href="post.html" target="_blank">Add an internship</a><button id="fresh">Refresh</button><button id="out">Lock</button></div><div class="acts tabs"><button id="v-posts">Internships</button><button id="v-students">Students</button></div><p id="sum" role="status"></p><div id="find" class="grid" hidden><label>Search<input id="word" type="search" placeholder="Name, college, city or skill"></label><label>Field<select id="want"><option value="">All fields</option></select></label></div><div id="list" class="stack"></div></div>
 </main><script type="module">
-import { APPLICANT, POST } from "./trial.js";
+import { ANY, APPLICANT, FIELDS, POST, suits, WHERE } from "./trial.js";
 const $ = id => document.getElementById(id), esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), day = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-let key = sessionStorage.getItem("dk") || "", posts = [], people = [], opened = 0;
+let key = sessionStorage.getItem("dk") || "", posts = [], people = [], students = [], opened = 0, matching = 0, view = "posts";
 async function call(act, data = {}) { let r; try { r = await (await fetch("api/trial", { method: "POST", headers: { "Content-Type": "application/json", "X-Admin-Key": key }, body: JSON.stringify({ act, data }) })).json(); } catch { r = { error: "Couldn't reach the server. Please try again." }; } if (r.error) throw new Error(r.error); return r; }
 const safe = fn => async (...a) => { try { await fn(...a); } catch (e) { $("app").hidden ? $("err").textContent = e.message : $("sum").textContent = e.message; } };
-const load = async () => { ({ posts, people } = await call("list")); sessionStorage.setItem("dk", key); $("login").hidden = true; $("app").hidden = false; draw(); };
+const load = async () => { ({ posts, people, students } = await call("list")); sessionStorage.setItem("dk", key); $("login").hidden = true; $("app").hidden = false; draw(); };
 const study = a => [a.course, a.college].filter(Boolean).join(", "), place = a => [a.city, a.country].filter(Boolean).join(", ");
 // The introduction opens in your own email, so nothing leaves without you pressing send.
 const subject = (p, a) => `Introduction: ${a.name} for ${p.title} at ${p.company}`, body = (p, a, max = 1500) =>
@@ -37,18 +37,54 @@ const wa = (p, a) => `https://wa.me/${a.phone.replace(/\D/g, "")}?text=${encodeU
 const links = a => { const l = [["linkedin", "LinkedIn"], ["github", "GitHub"], ["link", "See their work"]].filter(([k]) => /^https:\/\//.test(a[k] || "")).map(([k, t]) => `<a href="${esc(a[k])}" target="_blank" rel="noopener noreferrer">${t}</a>`); return l.length ? `<p>${l.join(" · ")}</p>` : ""; };
 const person = (p, a) => `<div class="person"><h3>${esc(a.name)}</h3><p>${esc(study(a))}, graduating in ${esc(a.grad)}${place(a) ? ` · ${esc(place(a))}` : ""}</p><p class="soft small">${esc(a.email)}${a.phone ? ` · ${esc(a.phone)}` : ""} · Applied ${day(a.created)}</p>${links(a)}<p class="note">${esc(a.note)}</p>
  <div class="acts">${a.cv ? `<button data-cv="${a.id}">Download CV</button>` : ""}<button class="go" data-intro="${a.id}" aria-expanded="${opened === a.id}">Introduce by email</button>${a.phone ? `<a class="btn" href="${esc(wa(p, a))}" target="_blank" rel="noopener">Message on WhatsApp</a>` : ""}<select data-person="${a.id}" aria-label="Status of ${esc(a.name)}">${Object.entries(APPLICANT).map(([k, v]) => `<option value="${k}"${k === a.status ? " selected" : ""}>${v}</option>`).join("")}</select><button class="bad" data-delete="person" data-id="${a.id}">Delete</button></div>${opened === a.id ? intro(p, a) : ""}</div>`;
+// Students who joined. A company never sees them here: they are told about an internship, and apply if they want it.
+const matches = p => students.filter(s => suits(p, s) && !people.some(a => a.post === p.id && a.email === s.email));
+const newsTitle = p => `${p.title} internship at ${p.company}`, news = p => `Hello,
+
+You joined Darwaza to hear about internships. This one may suit you.
+
+${p.title} at ${p.company}
+Where: ${[p.city, p.remote ? "can be done from home" : ""].filter(Boolean).join(", ")}
+Pay: ${p.stipend ? `₹${p.stipend.toLocaleString("en-IN")} a month` : "Unpaid"}
+Length: ${p.months} month${p.months === 1 ? "" : "s"}
+Apply by: ${day(p.closes)}
+
+Read it and apply here:
+${new URL(`./#role-dw${p.id}`, location.href)}
+
+It's free. Never pay anyone for an internship. If you don't want these messages, reply STOP and we'll delete your details.
+
+Darwaza`;
+const GROUP = 40, groups = l => Array.from({ length: Math.ceil(l.length / GROUP) }, (_, i) => l.slice(i * GROUP, (i + 1) * GROUP));
+const tell = p => { const l = matches(p); return `<div class="stack intro"><p>${l.map(s => `${esc(s.name)} (${esc(s.city)})`).join(", ")}</p><label>Message<textarea rows="9" readonly>${esc(news(p))}</textarea></label><p class="small soft">Students are added as Bcc, so they can't see each other's email addresses. Keep it that way.</p>
+ <div class="acts">${groups(l).map((g, i) => `<a class="btn go" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&bcc=${q(g.map(s => s.email).join(","))}&su=${q(newsTitle(p))}&body=${q(news(p))}`)}">Open in Gmail${l.length > GROUP ? ` (${i * GROUP + 1} to ${i * GROUP + g.length})` : ""}</a>`).join("")}<button data-copy="1">Copy message</button><button data-emails="${p.id}">Copy email addresses</button></div></div>`; };
+const student = s => `<div class="panel"><h3>${esc(s.name)}</h3><p>Wants ${esc(s.field === ANY ? "any field" : s.field)} · ${esc(WHERE[s.place] || "")}</p><p>${esc(study(s))}, graduating in ${esc(s.grad)} · ${esc(place(s))}</p>${s.skills ? `<p><b>Skills:</b> ${esc(s.skills)}</p>` : ""}<p class="soft small">${esc(s.email)}${s.phone ? ` · ${esc(s.phone)}` : ""} · Joined ${day(s.created)}</p>${links(s)}
+ <div class="acts">${s.cv ? `<button data-cv="${s.id}" data-of="student">Download CV</button>` : ""}<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&to=${q(s.email)}`)}">Email in Gmail</a>${s.phone ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${s.phone.replace(/\D/g, "")}?text=${q(`Hi ${s.name}, this is Darwaza. You joined to hear about internships.`)}">Message on WhatsApp</a>` : ""}<button class="bad" data-delete="student" data-id="${s.id}">Delete</button></div></div>`;
+function drawStudents() {
+  const words = $("word").value.toLowerCase().split(/\s+/).filter(Boolean), f = $("want").value, l = students.filter(s => (!f || s.field === f || s.field === ANY) && words.every(w => `${s.name} ${s.college} ${s.course} ${s.city} ${s.skills} ${s.email}`.toLowerCase().includes(w)));
+  $("sum").textContent = `${students.length} student${students.length === 1 ? " has" : "s have"} joined.${l.length < students.length ? ` Showing ${l.length}.` : ""}`;
+  $("list").innerHTML = l.slice(0, 200).map(student).join("") + (l.length > 200 ? `<p>Showing the newest 200. Search to find others.</p>` : "") || `<p class="panel">${students.length ? "No students match this search." : `No students yet. Share this page with them: ${esc(new URL("join", location.href))}`}</p>`;
+}
 function draw() {
+  for (const v of ["posts", "students"]) $("v-" + v).setAttribute("aria-pressed", view === v); $("v-students").textContent = `Students (${students.length})`; $("find").hidden = view !== "students";
+  if (view === "students") return drawStudents();
   $("sum").textContent = `${posts.filter(p => p.status === "pending").length} to check, ${posts.filter(p => p.status === "live").length} live, ${people.length} applicant${people.length === 1 ? "" : "s"}, ${people.filter(a => a.status === "new").length} waiting for an introduction.`;
   $("list").innerHTML = ["pending", "live", "closed"].map(s => { const mine = posts.filter(p => p.status === s); return mine.length ? `<h2>${POST[s]}</h2>` + mine.map(p => { const who = people.filter(a => a.post === p.id); return `<div class="panel"><h3>${esc(p.title)}</h3><p>${esc(p.company)} · ${esc([p.city, p.remote ? "Remote" : ""].filter(Boolean).join(" · "))} · ${p.stipend ? `₹${p.stipend.toLocaleString("en-IN")} a month` : "Unpaid"} · ${p.months} month${p.months === 1 ? "" : "s"} · ${p.openings} opening${p.openings === 1 ? "" : "s"}</p><p class="soft small">Last date ${day(p.closes)} · ${esc(p.contact)}, ${esc(p.email)} · <a href="${esc(p.website)}" target="_blank" rel="noopener noreferrer">Website</a></p>
    ${p.warnings.length ? `<div class="warn"><b>Check these</b><ul>${p.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}<ul>${p.work.split("\n").map(w => `<li>${esc(w)}</li>`).join("")}</ul><p><b>Who:</b> ${esc(p.who)}</p>${p.skills ? `<p><b>Skills:</b> ${esc(p.skills)}</p>` : ""}
    ${s === "pending" ? `<p class="small soft">Before you approve: open the website, and call or email the company using contact details from that website.</p>` : ""}
    <div class="acts">${s === "live" ? `<button data-post="closed" data-id="${p.id}">Close to applicants</button>` : `<button class="go" data-post="live" data-id="${p.id}">${s === "pending" ? "Approve and show to students" : "Open again"}</button>`}<button class="bad" data-delete="post" data-id="${p.id}">Delete</button></div>
+   ${s === "live" ? matches(p).length ? `<div class="acts"><button data-match="${p.id}" aria-expanded="${matching === p.id}">Tell ${matches(p).length} student${matches(p).length === 1 ? "" : "s"} who may fit</button></div>${matching === p.id ? tell(p) : ""}` : `<p class="small soft">No students who joined fit this yet, or they have all applied.</p>` : ""}
    ${s === "pending" ? "" : `<h3>${who.length} applicant${who.length === 1 ? "" : "s"}</h3>${who.map(a => person(p, a)).join("")}`}</div>`; }).join("") : ""; }).join("") || `<p class="panel">No internships yet. Select “Add an internship”, or send the page to a company you know.</p>`;
 }
 $("login").onsubmit = e => { e.preventDefault(); key = $("key").value; $("err").textContent = ""; safe(load)(); };
+for (const x of FIELDS) $("want").add(new Option(x, x));
+for (const v of ["posts", "students"]) $("v-" + v).onclick = () => { view = v; draw(); };
+$("word").oninput = $("want").onchange = drawStudents;
 $("fresh").onclick = safe(load); $("out").onclick = () => { sessionStorage.removeItem("dk"); location.reload(); };
-$("list").onclick = safe(async e => { const b = e.target.closest("[data-post],[data-delete],[data-intro],[data-cv],[data-copy],[data-sent]"); if (!b) return; const id = +(b.dataset.id || b.dataset.intro || b.dataset.cv || b.dataset.copy || b.dataset.sent);
-  if (b.dataset.cv) { const { pdf } = await call("get-cv", { id }), l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(pdf), c => c.charCodeAt(0))], { type: "application/pdf" })); l.download = `${people.find(a => a.id === id).name.replace(/[^\p{L}\p{N} .-]/gu, "")} CV.pdf`; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 6e4); return; }
+$("list").onclick = safe(async e => { const b = e.target.closest("[data-post],[data-delete],[data-intro],[data-cv],[data-copy],[data-sent],[data-match],[data-emails]"); if (!b) return; const id = +(b.dataset.id || b.dataset.intro || b.dataset.cv || b.dataset.copy || b.dataset.sent || b.dataset.match || b.dataset.emails);
+  if (b.dataset.match) { matching = matching === id ? 0 : id; draw(); $("list").querySelector(`[data-match="${id}"]`).focus(); return; }
+  if (b.dataset.emails) { const list = matches(posts.find(p => p.id === id)).map(s => s.email).join(", "); try { await navigator.clipboard.writeText(list); b.textContent = "Copied. Paste into Bcc"; } catch { b.closest(".intro").querySelector("p").textContent = list; b.textContent = "Shown above. Paste into Bcc"; } return; }
+  if (b.dataset.cv) { const { pdf } = await call("get-cv", { id, of: b.dataset.of }), l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(pdf), c => c.charCodeAt(0))], { type: "application/pdf" })); l.download = `${(b.dataset.of ? students : people).find(a => a.id === id).name.replace(/[^\p{L}\p{N} .-]/gu, "")} CV.pdf`; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 6e4); return; }
   if (b.dataset.intro) { opened = opened === id ? 0 : id; draw(); $("list").querySelector(opened ? ".intro textarea" : `[data-intro="${id}"]`).focus(); return; }
   if (b.dataset.copy) { const t = b.closest(".intro").querySelector("textarea"); try { await navigator.clipboard.writeText(t.value); b.textContent = "Copied"; } catch { t.select(); b.textContent = "Selected. Now copy it"; } return; }
   if (b.dataset.sent) { await call("set-person", { id, status: "introduced" }); opened = 0; await load(); return; }

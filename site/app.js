@@ -3,7 +3,8 @@ import { NOPES, doubts, ownWhy, payOf, pickRequest, placeOf, readPicks, taste } 
 import { candidates, daysTo, score as base } from "./match.js";
 import { flags } from "./scam.js";
 import { fit, LABEL } from "./fit.js";
-import { CV_BYTES, splitCourse } from "./trial.js";
+import { splitCourse } from "./trial.js";
+import { cvProblem, joined, sendCv, trial } from "./send.js";
 import { PROGRAMMES } from "./programmes.js";
 
 const $ = id => document.getElementById(id);
@@ -114,7 +115,7 @@ function draw() {
   $("t-paid").textContent = `Paid programmes (${open.length})`; $("t-pitch").textContent = `Ask for an internship (${g.pitch.length})`;
   for (const t of ["paid", "pitch"]) $("t-" + t).setAttribute("aria-pressed", state.tab === t);
   const n = g.open.length + g.ask.length + g.no.length;
-  $("lead").textContent = `We read ${roles.length.toLocaleString("en-IN")} live posts from employers' career pages and Unstop, updated daily. Free, no account.`;
+  $("lead").textContent = `We read ${roles.length.toLocaleString("en-IN")} live posts from employers' career pages and Unstop, updated daily. Free, no account needed.`;
   $("count").textContent = n ? `${n.toLocaleString("en-IN")} ${n === 1 ? "internship matches" : "internships match"} your search` : "No internships match your search today";
   $("explain").textContent = EXPLAIN[state.tab]; $("last").hidden = !savedPicks().length;
   const list = state.tab === "paid" ? open : g[state.tab], other = ["open", "ask"].find(t => t !== state.tab && g[t].length);
@@ -229,18 +230,12 @@ function drawRole(r, kit) {
 /* ---------- applying on Darwaza, for internships companies posted here ---------- */
 const drafts = {}, cvs = {};
 const COUNTRIES = ["India", ...GULF];
-const cvProblem = f => f && (f.size > CV_BYTES || !/\.pdf$/i.test(f.name)) ? "Your CV must be a PDF of 1 MB or less." : "";
 function applyForm(r) {
-  const d = drafts[r.id] || { country: state.me.home && state.me.home !== "india" ? "" : "India", name: state.me.name, ...splitCourse(state.me.course), grad: state.me.grad, ...state.form }, box = (k, label, more = "") => `<label>${label}<input name="${k}" value="${esc(d[k])}" ${more}></label>`;
+  const j = joined(), d = drafts[r.id] || { usecv: "on", country: state.me.home && state.me.home !== "india" ? "" : "India", name: state.me.name, ...splitCourse(state.me.course), grad: state.me.grad, ...j?.form, ...state.form }, box = (k, label, more = "") => `<label>${label}<input name="${k}" value="${esc(d[k])}" ${more}></label>`;
   return `<form class="panel stack" id="apply" novalidate style="grid-template-columns:minmax(0,1fr)"><h3>Apply to ${esc(r.c)}</h3><div class="grid">${box("name", "Your name", `autocomplete="name"`)}${box("email", "Email", `type="email" autocomplete="email"`)}${box("phone", "WhatsApp number (optional)", `type="tel" autocomplete="tel"`)}${box("city", "City you live in", `autocomplete="address-level2"`)}${box("country", "Country", `list="countries" autocomplete="country-name"`)}${box("college", "College", `autocomplete="organization" placeholder="Delhi University"`)}${box("course", "Course", `placeholder="BCom"`)}<label>Graduating in<select name="grad">${$("grad").innerHTML}</select></label></div><datalist id="countries">${COUNTRIES.map(c => `<option value="${c}">`).join("")}</datalist>
-   <h3>Show your work (optional)</h3><div class="grid"><label>CV (PDF, up to 1 MB)<input name="cv" type="file" accept="application/pdf,.pdf"></label>${box("linkedin", "LinkedIn", `inputmode="url" placeholder="linkedin.com/in/yourname"`)}${box("github", "GitHub", `inputmode="url" placeholder="github.com/yourname"`)}${box("link", "Another link to your work", `inputmode="url" placeholder="https://…"`)}</div>
+   <h3>Show your work (optional)</h3><div class="grid"><label>CV (PDF, up to 1 MB)<input name="cv" type="file" accept="application/pdf,.pdf"></label>${box("linkedin", "LinkedIn", `inputmode="url" placeholder="linkedin.com/in/yourname"`)}${box("github", "GitHub", `inputmode="url" placeholder="github.com/yourname"`)}${box("link", "Another link to your work", `inputmode="url" placeholder="https://…"`)}</div>${j?.cv ? `<label class="tick top"><input type="checkbox" name="usecv" ${d.usecv ? "checked" : ""}> <span>Send the CV I added when I joined, unless I choose another one here.</span></label>` : ""}
    <label>Your message to the company<textarea name="note" maxlength="1500" placeholder="Why you want this internship, and something you've done that's close to it">${esc(d.note)}</textarea></label><label class="fax" aria-hidden="true">Fax<input name="fax" tabindex="-1" autocomplete="off"></label>
    <label class="tick top"><input type="checkbox" name="agree"> <span>I'm 18 or older. Darwaza can store these details and my CV, and share them with ${esc(r.c)} for this internship.</span></label><p class="soft small">You can withdraw them from Applications. We delete them after about 90 days.</p><p class="tag" id="aerr" role="alert"></p><button class="go">Send my application</button></form>`;
-}
-async function trial(act, data) { try { return await (await fetch("api/trial", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act, data }), signal: AbortSignal.timeout(20000) })).json(); } catch { return { error: "We couldn't reach the server. Please try again." }; } }
-async function sendCv(token, file) {
-  try { const text = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(",")[1] || ""); f.onerror = no; f.readAsDataURL(file); });
-    return await (await fetch("api/trial?cv", { method: "POST", headers: { "Content-Type": "text/plain", "X-Token": token }, body: text, signal: AbortSignal.timeout(60000) })).json(); } catch { return { error: "Your CV didn't upload. Please try again." }; }
 }
 const cvForm = () => `<form class="panel stack" id="addcv" novalidate style="grid-template-columns:minmax(0,1fr)"><h3>Add or replace your CV</h3><label>CV (PDF, up to 1 MB)<input name="cv" type="file" accept="application/pdf,.pdf"></label><p class="tag" id="aerr" role="alert"></p><button class="go">Upload CV</button></form>`;
 function wireCv(r) {
@@ -249,15 +244,15 @@ function wireCv(r) {
     if (!res.ok) return $("aerr").textContent = res.error; f.reset(); toast("CV uploaded"); };
 }
 function wireApply(r) {
-  const f = $("apply"), read = () => { const { cv, ...d } = Object.fromEntries(new FormData(f)); return { ...d, agree: f.elements.agree.checked }; }; f.elements.grad.value = (drafts[r.id] || { grad: state.me.grad, ...state.form }).grad || "";
+  const f = $("apply"), read = () => { const { cv, ...d } = Object.fromEntries(new FormData(f)); return { ...d, agree: f.elements.agree.checked }; }; f.elements.grad.value = (drafts[r.id] || { grad: state.me.grad, ...joined()?.form, ...state.form }).grad || "";
   if (cvs[r.id]) { const d = new DataTransfer(); d.items.add(cvs[r.id]); f.elements.cv.files = d.files; }   // the form is redrawn when AI writes a message
   f.elements.cv.onchange = () => { cvs[r.id] = f.elements.cv.files[0]; $("aerr").textContent = cvProblem(cvs[r.id]); };
   $("toapply").onclick = () => { f.scrollIntoView(); f.elements.name.focus({ preventScroll: true }); };
   f.oninput = () => { drafts[r.id] = read(); };
   f.onsubmit = async e => { e.preventDefault(); const file = f.elements.cv.files[0], sent = read(); $("aerr").textContent = cvProblem(file); if (cvProblem(file)) return; let res, up = { ok: true };
-    await busy(f.querySelector("button"), "Sending…", async () => { res = await trial("apply", { ...sent, post: r.id }); if (res.ok && file) up = await sendCv(res.token, file); });
+    await busy(f.querySelector("button"), "Sending…", async () => { const saved = !file && sent.usecv ? joined()?.token : ""; res = await trial("apply", { ...sent, post: r.id, join: saved }); if (res.ok && file) up = await sendCv(res.token, file); else if (res.ok && saved && !res.cv) up = { error: "Please choose it here." }; });
     if (!res.ok) return $("aerr").textContent = res.error || "Please try again.";
-    const { note, agree, fax, ...form } = sent; state.form = form;   // kept in this browser, so the next application is quicker
+    const { note, agree, fax, usecv, ...form } = sent; state.form = form;   // kept in this browser, so the next application is quicker
     delete drafts[r.id]; delete cvs[r.id]; track(r, "Applied", { token: res.token });
     if (!up.ok) { drawRole(r, state.tracked.find(t => t.id === r.id)?.kit); $("aerr").textContent = `Your application was sent, but your CV wasn't. ${up.error}`; return $("addcv").scrollIntoView(); }
     $("kit").close(); toast(`Sent. If ${r.c} is interested, we'll introduce you by email.`); };
@@ -342,10 +337,18 @@ function route() {
   let h = location.hash.slice(1); if (h === "picks" && loaded && !picking && !savedPicks().length && state.picks?.list.length !== 0) { history.replaceState(null, "", "#find"); h = "find"; }
   const v = VIEWS.includes(h) ? h : /^role-dw\d/.test(h) ? "apply-here" : "find";
   for (const s of VIEWS) { $("v-" + s).hidden = s !== v; const a = document.querySelector(`nav a[href="#${s}"]`); if (a) (v === "picks" ? s === "find" : s === v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); }
+  $("join-top").hidden = !!claudeAI || v === "find" || v === "apply-here";   // these two pages have a bigger invitation
   if (h.startsWith("role-")) { if (!loaded) return; const r = find(h.slice(5)); r ? openRole(r) : toast("That internship is no longer listed. Here are today's."); }
   else scrollTo(0, 0);
   if (v === "picks" && !picking) drawPicks();
 }
+function drawJoin() {
+  const j = joined();
+  for (const el of document.querySelectorAll("[data-join]")) { el.hidden = !!claudeAI; el.classList.toggle("in", !!j); el.innerHTML = j ? `<p>You've joined${j.form?.name ? `, ${esc(j.form.name.trim().split(" ")[0])}` : ""}. We'll contact you when something fits. <a href="join.html">Change my details</a></p>` : `<div><h2>Hear about internships that fit you</h2><p>Tell us what you want. We'll contact you when a company needs someone like you.</p></div><a class="btn go" href="join.html">Join free</a>`; }
+  $("join-top").textContent = j ? "My details" : "Join free";
+  if (j?.form) { const f = j.form, from = { name: f.name, grad: f.grad, field: f.field, skills: f.skills, course: [f.course, f.college].filter(Boolean).join(", ") }; for (const k in from) if (from[k] && (!state.me[k] || k === "field" && state.me[k] === FIELDS[0])) $(k).value = state.me[k] = from[k]; save(); }
+}
+drawJoin(); addEventListener("pageshow", e => { if (e.persisted) drawJoin(); });
 addEventListener("hashchange", route); route(); drawTracked();
 addEventListener("claude:export", e => { const g = groups(); e.detail.setRows("#results", ["open", "ask", "no"].flatMap(k => g[k].map(r => ({ Verdict: LABEL[k], Role: r.t, Company: r.c, Place: placeOf(r), Why: fit(r, state.me).why.map(w => w.t).join("; "), Link: r.u })))); });
 
