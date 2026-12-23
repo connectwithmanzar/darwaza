@@ -4,7 +4,7 @@ import { candidates, daysTo, score as base } from "./match.js";
 import { flags } from "./scam.js";
 import { fit, LABEL } from "./fit.js";
 import { joined, remember, trial } from "./send.js";
-import { calm, mine, shine, still, street } from "./motion.js";
+import { calm, countTo, mine, morph, still, typing } from "./motion.js";
 import { PROGRAMMES } from "./programmes.js";
 
 const $ = id => document.getElementById(id);
@@ -69,8 +69,7 @@ const joinLink = r => `join.html${r ? `?next=${encodeURIComponent(r.id)}` : ""}`
 
 /* ---------- matching ---------- */
 let roles = [], pitches = [], fresh = new Set(), shown = 20, loaded = false;
-function inPlace(r) {
-  const w = state.me.where;
+function inPlace(r, w = state.me.where) {
   if (!w || w === PLACES[0]) return true;
   if (w === "Anywhere in the Gulf") return r.n !== "India";
   if (w === "Delhi NCR") return /^(Delhi|Noida|Gurugram|Ghaziabad|Faridabad)/.test(r.city);
@@ -100,13 +99,17 @@ function dateRow(r, full) {
 }
 const chip = v => `<span class="chip ${v === "open" ? "" : v}">${LABEL[v]}</span>`;
 
-function card(r, pick, own) { // pick: { why } when this card is one of the AI picks
+const initials = c => c.replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+const tile = r => `<span class="tile" data-f="${esc(r.f)}" aria-hidden="true"><b>${esc(initials(r.c))}</b></span>`;
+const HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20Z"/></svg>`;
+function card(r, pick, own) { // pick: { why } when this card is one of the AI picks. The title is the button, and it covers the whole card
   const kept = state.tracked.some(t => t.id === r.id), f = !r.pitch && fit(r, state.me), isNew = (r.s === "darwaza" && !own ? `<span class="chip new">Apply here</span>` : "") + (fresh.has(r.id) ? `<span class="chip new">New</span>` : "");
-  const line = r.pitch ? { t: "Beginners welcome", q: r.q } : f.why[0];
-  return `<li data-f="${esc(r.f)}">${pick || isNew ? `<p class="chips">${pick ? chip(f.v) : ""}${isNew}</p>` : ""}<div class="ttl"><span class="dr" data-f="${esc(r.f)}" aria-hidden="true"></span><h3>${esc(r.t)}</h3></div><p class="soft">${esc(r.c)} · ${esc(placeOf(r))}${r.r ? " · Remote" : ""}</p>
-  ${r.pitch ? "" : payRow(r) + dateRow(r)}
-  ${pick?.why ? `<p class="why"><b>${pick.own ? "Why it fits:" : "Why AI picked this:"}</b> ${esc(pick.why)}</p>${f.v === "open" ? "" : say({ t: line.t })}` : `<div class="clip">${say(line)}</div>`}
-  <div class="acts"><button class="${pick || own ? "go" : ""}" data-role="${esc(r.id)}">${r.pitch ? "Write a message" : f.v === "no" ? "See why" : own && state.tracked.some(t => t.id === r.id && t.token) ? "You applied" : "See details and apply"}</button>${member() ? `<button data-save="${esc(r.id)}" ${kept ? "disabled" : ""}>${kept ? "Saved" : "Save"}</button>` : ""}${pick ? `<button class="link" data-nope="${esc(r.id)}" aria-expanded="false">Not for me</button>` : ""}</div></li>`;
+  const line = r.pitch ? { t: "Beginners welcome", q: r.q } : f.why[0], n = r.e ? daysTo(r.e, localDay()) : 99, len = r.x?.duration?.v;
+  const when = !r.e ? `Posted ${short(r.d)}` : n > 3 ? `Apply by ${short(r.e)}` : `<span class="soon">${n < 1 ? "Closes today" : n === 1 ? "Closes tomorrow" : `Closes in ${n} days`}</span>`;
+  return `<li data-f="${esc(r.f)}">${pick || isNew ? `<p class="chips">${pick ? chip(f.v) : ""}${isNew}</p>` : ""}<div class="who">${tile(r)}<div><p>${esc(r.c)}</p><h3><button class="cover" data-role="${esc(r.id)}">${esc(r.t)}</button></h3></div></div>
+  ${pick?.why ? `<p class="why"><b>${pick.own ? "Why it fits:" : "Why AI picked this:"}</b> ${esc(pick.why)}</p>` : ""}
+  <div class="facts"><div>${r.pitch ? "" : `<p><b>${esc(payOf(r) || "Pay not given")}</b>${len ? ` • ${esc(len)}` : ""}</p>`}<p class="soft">${esc(placeOf(r))}${r.r ? " • Remote" : ""}${r.pitch ? "" : ` • ${when}`}</p>${r.pitch || f.v !== "open" ? `<div class="clip">${say(line)}</div>` : `<p class="yes">${esc(line.t)}</p>`}</div>${member() ? `<button class="heart" data-save="${esc(r.id)}" aria-label="${kept ? "Saved" : `Save ${esc(r.t)}`}" ${kept ? "disabled" : ""}>${HEART}</button>` : ""}</div>
+  ${own || pick ? `<div class="acts">${own ? `<button class="go" data-role="${esc(r.id)}">${state.tracked.some(t => t.id === r.id && t.token) ? "You applied" : "See details and apply"}</button>` : ""}${pick ? `<button class="link" data-nope="${esc(r.id)}" aria-expanded="false">Not for me</button>` : ""}</div>` : ""}</li>`;
 }
 const programme = p => `<li><h3>${esc(p.name)}</h3><p class="soft">${esc(p.place)}</p><p><b>Pay:</b> ${esc(p.pay)}</p><p><b>Who:</b> ${esc(p.who)}</p><p><b>When:</b> ${esc(p.when)}</p><div class="acts"><a class="btn" href="${link(p.url)}" target="_blank" rel="noopener">Open official page</a></div></li>`;
 function draw() {
@@ -127,35 +130,48 @@ function draw() {
   $("more").hidden = list.length <= shown;
 }
 
-/* ---------- visitors: a street of doors and a small taste ---------- */
-const DOORS = ["Software", "Marketing", "Design", "Data & AI", "Finance", "People & HR", "Operations", "Core engineering & science", "Sales"], NICK = { "Core engineering & science": "Engineering" };
-let walking;
-const stillLabel = () => $("still").textContent = calm() ? "Play motion" : "Pause motion";
-$("still").onclick = () => { still(!calm()); stillLabel(); walking?.(); };
-function drawVisitor() {
-  const n = f => roles.filter(r => r.f === f).length, ug = { level: "ug", exp: "0", home: "india" };
-  if (!$("street").children.length) $("street").innerHTML = DOORS.map((f, i) => `<li><a class="door" style="--i:${i}" data-f="${esc(f)}" href="join.html?field=${encodeURIComponent(f)}"><span class="arch"><span></span></span><b>${esc(NICK[f] || f)}</b></a></li>`).join("");
-  if (!loaded) return; $("street").querySelectorAll(".arch>span").forEach((s, i) => s.textContent = n(DOORS[i])); $("street").classList.remove("shut"); if (!walking) walking = street($("street"), $("aura"));
-  const paid = roles.filter(r => r.x?.pay?.amt && fit(r, ug).v === "open").sort((a, b) => base(b, ug, localDay()) - base(a, ug, localDay())), list = roles.filter(r => r.s === "darwaza").slice(0, 2);
-  for (const r of paid) if (list.length < 3 && !list.some(l => l.c === r.c || l.f === r.f)) list.push(r);
-  if ($("ticker").hidden) { const seen = new Set(), run = paid.filter(r => !seen.has(r.c) && seen.add(r.c)).slice(0, 16).map(r => `<li data-f="${esc(r.f)}">${esc(r.t.slice(0, 44))} <small>${esc(payOf(r))}</small></li>`).join(""); $("ticker").querySelector("ul").innerHTML = run + run; $("ticker").hidden = !run; stillLabel(); }
-  $("taste").innerHTML = list.map(r => card(r)).join(""); $("locked-t").textContent = `${(roles.length - list.length).toLocaleString("en-IN")} more behind the door`;
+/* ---------- visitors: search first, then a page of cards, fields and places ---------- */
+const NICK = { "Core engineering & science": "Engineering", "Law & policy": "Law" }, SHOW = 9, look = { f: "", p: "" }, UG = { level: "ug", exp: "0", home: "india" };
+const stillLabel = () => $("still").textContent = calm() ? "Play motion" : "Pause motion"; $("still").onclick = () => { still(!calm()); stillLabel(); };
+const rank = new Map(), rankOf = r => { if (!rank.has(r.id)) rank.set(r.id, base(r, UG, localDay()) + (r.s === "darwaza" ? 900 : 0) + (fit(r, UG).v === "open" ? 60 : 0) + (r.x?.pay?.amt ? 30 : 0)); return rank.get(r.id); };
+function mixed(list) { // no company twice, and at most two from one field, until there is nothing else to show
+  const a = [], b = [], n = {}; for (const r of list) (a.length < SHOW && !a.some(x => x.c === r.c) && (look.f || (n[r.f] || 0) < 2) ? (n[r.f] = (n[r.f] || 0) + 1, a) : b).push(r); return [...a, ...b].slice(0, SHOW);
 }
+function drawListing() {
+  const words = $("q").value.toLowerCase().split(/\s+/), list = roles.filter(r => (!look.f || r.f === look.f) && inPlace(r, look.p) && words.every(w => `${r.t} ${r.c} ${r.city} ${r.n} ${r.f}`.toLowerCase().includes(w))).sort((a, b) => rankOf(b) - rankOf(a));
+  $("v-title").innerHTML = `${look.f ? `<em>${esc(NICK[look.f] || look.f)}</em> internships` : look.p === "Remote" ? "<em>Remote</em> internships" : "Internships"}${look.p === "Remote" ? look.f ? ", <em>remote</em>" : "" : ` in <em>${esc((look.p || PLACES[0]).replace("Anywhere in", ""))}</em>`}${look.f || look.p ? ` <button class="clear" id="clear">Clear</button>` : ""}`;
+  countTo($("v-count"), list.length, n => `${n.toLocaleString("en-IN")} ${n === 1 ? "internship" : "internships"} open`);
+  $("taste").innerHTML = mixed(list).map((r, i) => card(r).replace("<li ", `<li style="--i:${i}" `)).join("") || `<li><h3>Nothing matches that today</h3><p>Try fewer words, or pick a field below. New internships arrive every morning.</p></li>`;
+  $("v-more").innerHTML = list.length > SHOW ? `<a href="join.html${look.f ? `?field=${encodeURIComponent(look.f)}` : ""}">Join free to see all ${list.length.toLocaleString("en-IN")}</a>` : "";
+}
+function drawVisitor() {
+  if (!loaded) return; drawListing();
+  const tiles = (id, key, all, has, art) => { $(id).innerHTML = all.map(v => [v, roles.filter(r => has(r, v)).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([v, n], i) => `<li style="--i:${i}"><button data-${key}="${esc(v)}" data-f="${key === "lookf" ? esc(v) : ""}">${art}<span>${esc(NICK[v] || v)}</span><small>${n.toLocaleString("en-IN")}</small></button></li>`).join(""); };
+  tiles("fields", "lookf", FIELDS.slice(1), (r, v) => r.f === v, `<i class="mini" aria-hidden="true"></i>`);
+  tiles("places", "lookp", PLACES.slice(3), (r, v) => inPlace(r, v), `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c5-5.500 7-8.500 7-11.500a7 7 0 0 0-14 0C5 12.500 7 15.500 12 21ZM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z"/></svg>`);
+  if (!$("ticker").hidden) return; const seen = new Set(), paid = roles.filter(r => r.x?.pay?.amt && fit(r, UG).v === "open").sort((a, b) => rankOf(b) - rankOf(a)).filter(r => !seen.has(r.c) && seen.add(r.c));
+  const run = paid.slice(0, 16).map(r => `<li data-f="${esc(r.f)}">${esc(r.t.slice(0, 44))} <small>${esc(payOf(r))}</small></li>`).join(""); $("ticker").querySelector("ul").innerHTML = run + run; $("ticker").hidden = !run; stillLabel();
+  const mix = new Set(); $("scene").innerHTML = paid.filter(r => !mix.has(r.f) && mix.add(r.f)).slice(0, 3).map(r => `<li>${tile(r)}<div><b>${esc(r.t)}</b><small>${esc(payOf(r))}</small></div></li>`).join("");
+}
+$("q").addEventListener("input", drawListing);
+$("visitor").addEventListener("click", e => { const b = e.target.closest("[data-lookf],[data-lookp],#clear"); if (!b) return;
+  if (b.id === "clear") look.f = look.p = ""; else if ("lookf" in b.dataset) look.f = b.dataset.lookf; else look.p = b.dataset.lookp;
+  if (b.id !== "clear") $("q").value = ""; morph(() => { drawListing(); $("listing").scrollIntoView({ block: "start" }); }); });
+typing($("q"), ["marketing", "data intern", "finance mumbai", "software remote", "design"]);
 
-const HUES = ["#ff8748", "#6aa5ff", "#ffd23f", "#b08aff", "#3ddf98", "#ff6f7d", "#5ad6ff", "#b8f23c", "#dd9bff", "#2fd8c4"], hue = r => HUES[parseInt(String(r.id).replace(/\W/g, "").slice(-4), 36) % HUES.length];
+const HUES = ["#ffb700", "#8ec5ff", "#ff9e6d", "#c3b1ff", "#f1e3c6", "#8fdcf0"], hue = r => HUES[parseInt(String(r.id).replace(/\W/g, "").slice(-4), 36) % HUES.length];
 /* ---------- members: swipe through the best matches ---------- */
 let deck = [];
 const payFirst = l => { const top = l.slice(0, 60), paid = r => !!r.x?.pay?.amt; return [...top.filter(paid), ...top.filter(r => !paid(r)), ...l.slice(60)]; };   // among the best matches, posts that say what they pay come first
 const nextUp = g => { const skip = new Set([...state.skip, ...state.nope.map(n => n.id), ...state.tracked.map(t => t.id)]), ok = r => !skip.has(r.id), able = new Set([...g.open, ...g.ask]); return [...g.direct.filter(r => able.has(r)), ...payFirst(g.open.filter(r => r.s !== "darwaza")), ...g.ask.filter(r => r.s !== "darwaza")].filter(ok); };
 function drawDeck(g) {
-  const name = joined()?.form?.name?.trim().split(" ")[0]; $("hi").textContent = `${g.open.length.toLocaleString("en-IN")} ${g.open.length === 1 ? "door is" : "doors are"} open${name ? `, ${name}` : ""}`;
+  const name = joined()?.form?.name?.trim().split(" ")[0]; $("hi").textContent = `${g.open.length.toLocaleString("en-IN")} ${g.open.length === 1 ? "internship is" : "internships are"} open${name ? `, ${name}` : ""}`;
   $("lead").textContent = g.open.length ? "Swipe right to save, left to skip. These posts say students like you can apply." : "Nothing fits these choices today. Try another field or place below.";
   deck = nextUp(g); const top = deck.slice(0, 3), ids = top.map(r => r.id).join(); $("swb").hidden = !top.length;
   if ($("deck").dataset.ids === ids && ids) return; $("deck").dataset.ids = ids;
   $("deck").innerHTML = top.reverse().map((r, i) => { const last = i === top.length - 1, f = fit(r, state.me), n = r.e ? daysTo(r.e, localDay()) : 99; return `<article class="sw" style="--f:${hue(r)}" data-f="${esc(r.f)}" ${last ? "" : "aria-hidden=\"true\" inert"}><span class="stamp" aria-hidden="true"></span><p><span class="pill">${r.s === "darwaza" ? "Hiring on Darwaza" : esc(NICK[r.f] || r.f)}</span> ${n <= 3 ? `<span class="pill">${n < 1 ? "Closes today" : n === 1 ? "Closes tomorrow" : `Closes in ${n} days`}</span>` : ""}</p><h2>${esc(r.t)}</h2><p>${esc(r.c)}<br>${esc(placeOf(r))}${r.r ? ", remote" : ""}</p>${r.x?.work?.[0] ? `<p class="does">${esc(r.x.work[0])}</p>` : ""}<p class="money">${esc(payOf(r) || "Pay not given")}</p><p>${esc([r.x?.duration?.v, f.why[0]?.t].filter(Boolean).join(" · "))}</p><button class="go" data-role="${esc(r.id)}">See details and apply</button></article>`; }).join("")
     || `<div class="none"><h2>You've seen them all</h2><p>New internships arrive every morning.</p>${state.skip.length ? `<button class="go" id="again">Show the ones I skipped</button>` : ""}</div>`;
   $("deck").querySelectorAll(".sw").forEach(c => { const over = () => c.scrollHeight > c.clientHeight + 1; if (over()) c.querySelector(".does")?.remove(); if (over()) c.classList.add("long"); }); // the title matters more than the extra lines
-  requestAnimationFrame(() => shine($("aura2"), $("deck"), deck[0] && hue(deck[0])));
 }
 let flying = false;
 function swipe(right) {
@@ -388,9 +404,8 @@ function drawJoin() {
     const f = j.form, from = { name: f.name, grad: f.grad, field: f.field, level: f.level, where: f.place === "gulf" ? PLACES[0] : f.place ? "India" : "", skills: f.skills, course: [f.course, f.college].filter(Boolean).join(", ") }; for (const k in from) if (from[k]) $(k).value = state.me[k] = from[k]; state.synced = j.at || 1; save(); }
   mine(j ? j.form?.field || state.me.field : ""); if (!member() && !loaded) drawVisitor();
 }
-addEventListener("resize", () => member() && shine($("aura2"), $("deck"), deck[0] && hue(deck[0])));
 drawJoin(); addEventListener("pageshow", e => { if (e.persisted) drawJoin(); });
-addEventListener("hashchange", route); route(); drawTracked();
+for (const a of $("menu").children) a.addEventListener("click", () => $("menu").hidePopover?.()); addEventListener("hashchange", () => morph(route)); route(); drawTracked();
 addEventListener("claude:export", e => { const g = groups(); e.detail.setRows("#results", ["open", "ask", "no"].flatMap(k => g[k].map(r => ({ Verdict: LABEL[k], Role: r.t, Company: r.c, Place: placeOf(r), Why: fit(r, state.me).why.map(w => w.t).join("; "), Link: r.u })))); });
 
 try {
@@ -399,4 +414,4 @@ try {
   const d = await res.json(); roles = [...await direct, ...d.internships.filter(r => !r.e || r.e >= localDay())]; pitches = d.pitches.map(r => ({ ...r, pitch: true })); loaded = true;
   if (state.seen) { const was = new Set(state.seen); fresh = new Set(roles.filter(r => !was.has(r.id)).map(r => r.id)); if (fresh.size) toast(`${fresh.size} new internship${fresh.size === 1 ? "" : "s"} since your last visit`); }
   state.seen = roles.map(r => r.id); save(); draw(); drawTracked(); route();
-} catch (e) { console.error(e); $("lead").textContent = $("front-p").textContent = "Today's internships didn't load. Please refresh the page."; }
+} catch (e) { console.error(e); $("lead").textContent = $("v-count").textContent = "Today's internships didn't load. Please refresh the page."; }
