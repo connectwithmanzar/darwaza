@@ -86,3 +86,22 @@ def facts(title, body, today=None):
     if pg and (only or not UG.search(title + "\n" + text)) and "level" not in f: put("level", "pg", pg)
     f["skills"] = [s for s in SKILLS if re.search(rf"(?<![A-Za-z]){re.escape(s)}(?![A-Za-z+])", text, re.I if len(s) > 4 else 0)][:7]
     return f
+
+DOHEAD = re.compile(r"^(?:\W*)(?:(?:key |your |main |primary |core |day[- ]to[- ]day |selected |the |job |role |internship |intern)*\W*(?:roles?|responsibilit\w+|duties|tasks)(?: (?:and|&) (?:responsibilit\w+|duties|tasks))?(?: of the (?:intern|role))?(?: include\w*)?|what (?:you|you['’]ll|you will|the intern)(?:['’]ll| will)? (?:be )?(?:do|doing|work\w*|own|learn and do)\b.{0,20}|selected intern.{0,60}(?:include|responsib\w*).{0,12}|in this role.{0,25}|about the (?:role|internship))\s*:?\s*$", re.I)
+STOPHEAD = re.compile(r"\b(requirements?|qualifications?|eligib\w*|who can apply|skills?|what we|perks|benefits|about (us|the company)|why join|how to apply|stipend|preferred|must have|you have|you bring)\b.{0,25}:?\s*$", re.I)
+VERB = re.compile(r"^\W*(?:you will |you['’]ll |to |will |the intern will )?((?:assist|support|help|work|creat|develop|design|build|conduct|manag|prepar|research|analy[sz]|write|writ|edit|plan|coordinat|maintain|test|identif|generat|collect|clean|monitor|run|execut|collaborat|participat|contribut|handl|draft|updat|document|perform|engag|schedul|review|optimi[sz]|implement|organi[sz]|shoot|shadow|track|learn|perform|debug|deploy|reach|source|screen|contact|promot|ensur|process|reconcil|gather|post|record|produc|troubleshoot|integrat|automat|communicat|respond|call|visit|pitch|sell|onboard)(?:e|es|s|ing|y|ies|ying|tain|t)?)\s+(\S.*)", re.I)
+NOTWORK = re.compile(r"\b(stipend|salary|certificate|apply|equal opportunit|visa|years? of|degree|our (mission|company|culture)|we (are|offer|provide)|benefits?|perks|https?:|@|benefit|work(ing)? (mode|knowledge|hours|days|location|from|experience)|learning and|in excess of|[bm]illion|process to|schedule|global(ly)? leader|full[- ]time|knowledge of|contact (us|person))\b", re.I)
+def work(body):
+    """Up to three lines saying what the intern would do, in the employer's words."""
+    ls, out, inside = lines(plain(body)), [], False
+    for want in (True, False):   # first the lines under a "what you'll do" heading, then any line that starts with an action
+        for l in ls:
+            if len(l) < 70 and DOHEAD.search(l): inside = True; continue
+            if len(l) < 60 and STOPHEAD.search(l): inside = False; continue
+            if (inside or not want) and 18 <= len(l) <= 400 and VERB.match(l) and l.strip(" '\"-*·")[0].isupper() and not NOTWORK.search(l):
+                q = quote(l.strip(" .;,'\"-*·"), n=110)
+                if q not in out: out.append(q)
+            if len(out) == 3: return out
+        if len(out) >= 2: return out
+        inside = False
+    return out

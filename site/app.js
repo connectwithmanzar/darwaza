@@ -1,4 +1,5 @@
-import { TASKS, parse, pickNumber } from "./prompts.js";
+import { TASKS, parse } from "./prompts.js";
+import { NOPES, doubts, ownWhy, payOf, pickRequest, placeOf, readPicks, taste } from "./brain.js";
 import { candidates, daysTo, score as base } from "./match.js";
 import { flags } from "./scam.js";
 import { fit, LABEL } from "./fit.js";
@@ -24,7 +25,7 @@ const EXPLAIN = {
 
 /* ---------- saved state ---------- */
 const KEY = "darwaza2";
-let state = { me: {}, tracked: [], tab: "open", seen: null, picks: null };
+let state = { me: {}, tracked: [], tab: "open", seen: null, picks: null, nope: [] };
 try {
   const now = JSON.parse(localStorage.getItem(KEY) || "null"), old = JSON.parse(localStorage.getItem("darwaza1") || "null");
   if (now) state = { ...state, ...now };
@@ -63,7 +64,6 @@ async function copy(text, done) { try { await navigator.clipboard.writeText(text
 
 /* ---------- matching ---------- */
 let roles = [], pitches = [], fresh = new Set(), shown = 20, loaded = false;
-const placeOf = r => [r.city, r.n].filter((v, i, a) => v && a.indexOf(v) === i).join(", ");
 function inPlace(r) {
   const w = state.me.where;
   if (!w || w === PLACES[0]) return true;
@@ -88,7 +88,6 @@ function groups() {
 const day = d => new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const short = d => new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const say = w => `<p><b>${esc(w.t)}.</b>${w.q ? ` <q>${esc(w.q)}</q>` : ""}</p>`;
-const payOf = r => r.x?.pay?.amt || { paid: "Paid", unpaid: "Unpaid", commission: "Commission only" }[r.x?.pay?.v] || "";
 const payRow = r => { const p = payOf(r), l = r.x?.duration?.v; return p || l ? `<p><span class="pay">${esc(p || "Pay not given")}</span> · ${esc(l || "Length not given")}</p>` : `<p class="soft">Pay and length not given</p>`; };
 function dateRow(r, full) {
   const n = r.e ? daysTo(r.e, localDay()) : 99, by = !r.e ? "" : n > 3 ? `Apply by ${short(r.e)}` : `<span class="soon">${n < 1 ? "Closes today" : n === 1 ? "Closes tomorrow" : `Closes in ${n} days`}</span>`;
@@ -101,8 +100,8 @@ function card(r, pick) { // pick: { why } when this card is one of the AI picks
   const line = r.pitch ? { t: "Beginners welcome", q: r.q } : f.why[0];
   return `<li>${pick || isNew ? `<p class="chips">${pick ? chip(f.v) : ""}${isNew}</p>` : ""}<h3>${esc(r.t)}</h3><p class="soft">${esc(r.c)} · ${esc(placeOf(r))}${r.r ? " · Remote" : ""}</p>
   ${r.pitch ? "" : payRow(r) + dateRow(r)}
-  ${pick?.why ? `<p class="why"><b>Why AI picked this:</b> ${esc(pick.why)}</p>${f.v === "open" ? "" : say({ t: line.t })}` : `<div class="clip">${say(line)}</div>`}
-  <div class="acts"><button class="${pick ? "go" : ""}" data-role="${esc(r.id)}">${r.pitch ? "Write a message" : f.v === "no" ? "See why" : "See details and apply"}</button><button data-save="${esc(r.id)}" ${kept ? "disabled" : ""}>${kept ? "Saved" : "Save"}</button></div></li>`;
+  ${pick?.why ? `<p class="why"><b>${pick.own ? "Why it fits:" : "Why AI picked this:"}</b> ${esc(pick.why)}</p>${f.v === "open" ? "" : say({ t: line.t })}` : `<div class="clip">${say(line)}</div>`}
+  <div class="acts"><button class="${pick ? "go" : ""}" data-role="${esc(r.id)}">${r.pitch ? "Write a message" : f.v === "no" ? "See why" : "See details and apply"}</button><button data-save="${esc(r.id)}" ${kept ? "disabled" : ""}>${kept ? "Saved" : "Save"}</button>${pick ? `<button class="link" data-nope="${esc(r.id)}" aria-expanded="false">Not for me</button>` : ""}</div></li>`;
 }
 const programme = p => `<li><h3>${esc(p.name)}</h3><p class="soft">${esc(p.place)}</p><p><b>Pay:</b> ${esc(p.pay)}</p><p><b>Who:</b> ${esc(p.who)}</p><p><b>When:</b> ${esc(p.when)}</p><div class="acts"><a class="btn" href="${link(p.url)}" target="_blank" rel="noopener">Open official page</a></div></li>`;
 function draw() {
@@ -127,47 +126,58 @@ const about = () => ({ ...state.me, about: (state.me.about || "").slice(0, 3500)
 const profileKey = () => JSON.stringify(INPUTS.filter(k => k !== "name").map(k => state.me[k] || ""));
 const savedPicks = () => (state.picks?.list || []).map(p => ({ ...p, r: roles.find(r => r.id === p.id) })).filter(p => p.r);
 const pool = () => roles.filter(r => inPlace(r) && inField(r) && found(r));
-function left() { const skip = new Set([...(state.picks?.list || []).map(p => p.id), ...state.tracked.map(t => t.id)]); return max => candidates(pool(), state.me, { skip, today: localDay(), max }); }
+function left() { const skip = new Set([...(state.picks?.list || []).map(p => p.id), ...state.tracked.map(t => t.id)]); const like = taste(state.nope, state.tracked.map(t => t.o)); return max => candidates(pool(), state.me, { skip, today: localDay(), max, taste: like }); }
 async function pickFive(more) {
   if (picking) return;
   if (!more) { state.picks = null; }
   const options = left()(12), want = Math.min(5, options.length), key = profileKey();
   if (!want) { save(); drawPicks(); return; }
+  const request = pickRequest(options, state.me, state.nope);
   $("toast").hidden = true; picking = true; if (location.hash !== "#picks") location.hash = "picks"; drawPicks({ loading: options.length, more });
   let got = [], error = "";
   try {
-    const res = await ai("picks", { student: { ...about(), name: "" }, options: options.map((r, i) => { const f = fit(r, state.me); return { id: "o" + i, text: [r.t.slice(0, 90), r.c.slice(0, 40), placeOf(r), LABEL[f.v], f.why.map(w => w.t).slice(0, 2).join(", "), (r.x?.skills || []).slice(0, 6).join(", "), payOf(r) || "pay not given", r.e || "no last date"].join(" | ") }; }) });
-    for (const p of res.picks || []) { const r = options[pickNumber(p?.id)]; if (r && typeof p.why === "string" && !got.some(g => g.id === r.id)) got.push({ id: r.id, why: p.why.trim() }); }
-    got = got.slice(0, want); if (!got.length) throw new Error("no picks");
+    got = readPicks(await ai("picks", request), options, state.me, request, want);
+    if (!got.length) throw new Error("no picks");
   } catch (e) { error = e.busy ? AI_BUSY : "AI is not working right now."; }
   picking = false;
-  if (error && more) return drawPicks({ error: `${error} Your earlier picks are still here.` });
+  if (error && more) return drawPicks({ error: error + (savedPicks().length ? " Your earlier picks are still here." : "") });
   // The AI sometimes returns fewer than asked. Our own best matches fill the gap, without an AI reason.
-  for (const r of options) if (got.length < want && !got.some(g => g.id === r.id)) got.push({ id: r.id });
+  for (const r of options) if (got.length < want && !got.some(g => g.id === r.id)) got.push({ id: r.id, own: true, why: ownWhy(r, state.me) });
   const set = (state.picks?.sets || 0) + 1;
   state.picks = { key, sets: set, list: [...(state.picks?.list || []), ...got.map(p => ({ ...p, set }))] };
   save(); draw(); drawPicks({ error, focus: more && set });
 }
 function drawPicks({ loading, more, error, focus } = {}) {
   if (!loaded) return;
-  const all = savedPicks(), n = all.length, next = Math.min(5, left()(5).length), stale = state.picks && state.picks.key !== profileKey(), ai = all.some(p => p.why), me = state.me;
+  const all = savedPicks(), n = all.length, next = Math.min(5, left()(5).length), stale = state.picks && state.picks.key !== profileKey(), ai = all.some(p => p.ai || (p.why && !p.own)), denied = state.picks?.list.length === 0, me = state.me;
   const thin = !(me.skills || me.course || me.about), set = k => all.filter(p => p.set === k), ghosts = `<ul class="list" aria-hidden="true">${`<li class="ghost"></li>`.repeat(5)}</ul>`;
   const sets = [...new Set(all.map(p => p.set))], total = pool().length;
   $("v-picks").innerHTML = `<div><button class="link" data-go="find">← All internships</button></div>
-  <h2 tabindex="-1" id="ph">${loading && !more ? "Finding your 5 best matches" : !n ? "No matches to pick from today" : ai ? `Your ${n} AI ${n === 1 ? "pick" : "picks"}` : `${n} ${n === 1 ? "match" : "matches"} from our own rules`}</h2>
-  <p class="soft" role="status">${loading ? `Comparing your details with ${loading} posts…` : !n ? "Try another field or place." : ai ? "Chosen from the posts that fit your answers. Read each post before you apply." : "These fit your answers, but AI has not checked them."}</p>
+  <h2 tabindex="-1" id="ph">${loading && !more ? "Finding your 5 best matches" : denied && next ? "None of those suited you" : !n ? "No matches to pick from today" : ai ? `Your ${n} AI ${n === 1 ? "pick" : "picks"}` : `${n} ${n === 1 ? "match" : "matches"} from our own rules`}</h2>
+  <p class="soft" role="status">${loading ? `Comparing your details with ${loading} posts…` : denied && next ? "The next picks will avoid what you turned down." : !n ? "Try another field or place." : ai ? "Chosen from the posts that fit your answers. Read each post before you apply." : "These fit your answers, but AI has not checked them."}</p>
   ${error ? `<div class="panel bar"><p>${esc(error)}</p><button data-pick="${ai ? "more" : "new"}">Try AI again</button></div>` : ""}
   ${stale && !loading ? `<div class="panel bar"><p>You changed your details after these picks.</p><button class="sun" data-pick="new">Pick again</button></div>` : ""}
   ${loading && !more ? ghosts : sets.map((k, i) => `${i ? `<h3 tabindex="-1" id="set-${k}">${set(k).length} more</h3>` : ""}<ul class="list">${set(k).map(p => card(p.r, p)).join("")}</ul>`).join("")}
   ${loading && more ? ghosts : ""}
   ${n && thin && !loading ? `<div class="panel bar"><p>AI only knows your level, field and place. Add your skills or resume for better picks.</p><button data-go="details">Add skills or resume</button></div>` : ""}
-  ${loading ? "" : `<div class="next">${n && next && !stale ? `<button class="big" data-pick="more">Get ${next} more</button>` : n && !next ? `<p class="soft">That's everything that fits you well today. New posts arrive daily.</p>` : ""}
-  <button class="link" data-go="find">See all ${total.toLocaleString("en-IN")} internships</button><button class="link" data-go="change">Change my details</button></div>`}`;
+  ${loading ? "" : `<div class="next">${(n || denied) && next && !stale ? `<button class="big" data-pick="more">Get ${next} ${n ? "more" : "new picks"}</button>` : n && !next ? `<p class="soft">That's everything that fits you well today. New posts arrive daily.</p>` : ""}
+  <button class="link" data-go="find">See all ${total.toLocaleString("en-IN")} internships</button><button class="link" data-go="change">Change my details</button>${state.nope.length ? `<button class="link" data-forget>Forget the ${state.nope.length} I turned down</button>` : ""}</div>`}`;
   if (focus) $("set-" + focus)?.focus({ preventScroll: true }), $("set-" + focus)?.scrollIntoView({ block: "start" });
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("button"), { pick, go } = b?.dataset || {};
   if (pick) pickFive(pick === "more");
+  if (b?.dataset.nope) { // ask what was wrong, so the next picks can avoid it
+    const li = b.closest("li"), was = li.querySelector(".nope"); b.setAttribute("aria-expanded", !was); if (was) return was.remove();
+    li.insertAdjacentHTML("beforeend", `<div class="nope" role="group" aria-label="What was wrong?"><p><b>What was wrong?</b></p><div class="acts">${Object.entries(NOPES).map(([k, v]) => `<button data-reason="${k}" data-id="${esc(b.dataset.nope)}">${v}</button>`).join("")}</div></div>`); li.querySelector(".nope button").focus();
+  }
+  if (b?.dataset.reason) {
+    const r = find(b.dataset.id), before = [state.nope, state.picks]; if (!r) return;
+    state.nope = [...state.nope.filter(n => n.id !== r.id), { id: r.id, t: r.t, c: r.c, city: r.city, n: r.n, why: b.dataset.reason }].slice(-60);
+    state.picks = { ...state.picks, list: state.picks.list.filter(p => p.id !== r.id) }; save(); drawPicks(); $("ph").focus({ preventScroll: true });
+    toast("Removed. Your next picks will take this into account.", () => { [state.nope, state.picks] = before; save(); drawPicks(); });
+  }
+  if (b && "forget" in b.dataset) { const was = state.nope; state.nope = []; save(); drawPicks(); toast("Forgotten", () => { state.nope = was; save(); drawPicks(); }); }
   if (go) { location.hash = "find"; route(); if (go === "details") { $("more-me").open = true; $("skills").focus(); } if (go === "find") $("count").scrollIntoView({ block: "start" }); }
 });
 const find = id => roles.find(r => r.id === id) || pitches.find(r => r.id === id) || state.tracked.find(t => t.id === id)?.o;
@@ -188,9 +198,9 @@ function drawRole(r, kit) {
   const f = !r.pitch && fit(r, state.me), t = state.tracked.find(t => t.id === r.id), wa = `https://wa.me/?text=${encodeURIComponent(shareText(r))}`;
   $("kt").textContent = r.t; $("ks").textContent = `${r.c}, ${placeOf(r)}`;
   $("kb").innerHTML = `<div class="stack">${f ? `<p class="chips">${chip(f.v)}</p>${f.why.map(say).join("")}${payRow(r)}${dateRow(r, true)}` : `<h3>Ask for an internship</h3><p>No internship is advertised. You're asking if they would take an intern.</p>${r.q ? say({ t: "Beginners welcome", q: r.q }) : ""}`}
-   <div class="acts"><a class="btn go" href="${link(r.u)}" target="_blank" rel="noopener">Read the employer's post</a><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Share on WhatsApp</a><button id="share">Copy to share</button></div><p class="soft small">Never pay a fee to apply or to get hired.</p></div>
+   <div class="acts"><a class="btn go" href="${link(r.u)}" target="_blank" rel="noopener">Read the employer's post</a><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Share on WhatsApp</a><button id="share">Copy to share</button></div><p class="soft small">Never pay a fee to apply or to get hired.</p>${r.x?.work?.length ? `<h3>What you'd do</h3><ul class="plain">${r.x.work.map(w => `<li>${esc(w)}</li>`).join("")}</ul><p class="soft small">In the employer's words.</p>` : ""}</div>
   <div class="panel stack"><h3>Show, don't tell</h3><label>Link to something you've finished, and what it is (optional)<input id="proof" placeholder="https://… A dashboard I built with public cricket data" value="${esc(t?.proof || "")}"></label><button class="go" id="write">${kit ? "Write it again" : "Write my message with AI"}</button>${kit ? "" : `<p class="small">No sample yet? AI will suggest one you can finish in an afternoon.</p>`}</div>
-  ${kit ? `<div class="stack"><h3>Your message</h3>${kit.basic ? "<p>AI is not working right now, so this is a basic draft.</p>" : ""}<textarea id="msg" aria-label="Your message"></textarea><div class="acts"><button class="go" id="copy">Copy message</button>${r.pitch ? `<a class="btn" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${r.c} ${r.f} ${r.city || r.n}`)}">Find who to send it to</a>` : `<a class="btn" target="_blank" rel="noopener" href="${link(r.u)}">Open the application</a>`}<button id="done">I sent it</button></div></div>
+  ${kit ? `<div class="stack"><h3>Your message</h3>${kit.basic ? "<p>AI is not working right now, so this is a basic draft.</p>" : ""}<textarea id="msg" aria-label="Your message"></textarea><div id="doubts" role="status"></div><div class="acts"><button class="go" id="copy">Copy message</button>${r.pitch ? `<a class="btn" target="_blank" rel="noopener" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${r.c} ${r.f} ${r.city || r.n}`)}">Find who to send it to</a>` : `<a class="btn" target="_blank" rel="noopener" href="${link(r.u)}">Open the application</a>`}<button id="done">I sent it</button></div></div>
   <details><summary>A sample to make first, your weak spot, and practice questions</summary><div class="stack"><h3>Make this first: ${esc(kit.project?.title)}</h3><ol>${(kit.project?.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol><p>Finish it, paste the link above, and write the message again.</p></div>
   <div class="stack"><h3>Your weak spot</h3><p>${esc(kit.gap)}</p></div>
   <div class="stack"><h3>Practise these questions</h3><ul class="plain">${(kit.questions || []).map(s => `<li>${esc(s)}</li>`).join("")}</ul></div></details>` : ""}`;
@@ -198,7 +208,8 @@ function drawRole(r, kit) {
   $("write").onclick = () => write(r);
   if (!kit) return;
   $("msg").value = kit.message;
-  $("msg").oninput = () => { kit.message = $("msg").value; const t = state.tracked.find(t => t.id === r.id); if (t) { t.kit = kit; save(); } };
+  const checkMsg = () => { const d = doubts($("msg").value, state.me, r, $("proof").value.trim()); $("doubts").innerHTML = d.length ? `<div class="panel"><p><b>Check before you send</b></p>${listOf(d)}</div>` : ""; }; checkMsg();
+  $("msg").oninput = () => { kit.message = $("msg").value; checkMsg(); const t = state.tracked.find(t => t.id === r.id); if (t) { t.kit = kit; save(); } };
   $("copy").onclick = () => copy($("msg").value, "Message copied");
   $("done").onclick = () => { track(r, "Applied", { kit, proof: $("proof").value.trim() }); $("kit").close(); toast("Added to My applications"); };
 }
@@ -208,7 +219,7 @@ async function write(r) {
   let kit;
   await busy($("write"), "Writing…", async () => {
     try {
-      kit = await ai("kit", { student: about(), company: r.c, place: placeOf(r), pitch: !!r.pitch, role: r.t, proof, facts: [r.q, ...["student", "fresher", "exp", "level", "grad", "duration", "visa"].map(k => x[k]?.q), x.skills?.length ? "Skills: " + x.skills.join(", ") : ""].filter(Boolean).join(" | ") });
+      kit = await ai("kit", { student: about(), company: r.c, place: placeOf(r), pitch: !!r.pitch, role: r.t, proof, facts: [r.q, x.work?.length ? "The intern would: " + x.work.join("; ") : "", ...["student", "fresher", "exp", "level", "grad", "duration", "visa"].map(k => x[k]?.q), x.skills?.length ? "Skills: " + x.skills.join(", ") : ""].filter(Boolean).join(" | ") });
       if (typeof kit?.message !== "string" || !Array.isArray(kit.project?.steps) || !Array.isArray(kit.questions)) throw new Error("incomplete");
     } catch { kit = plainKit(r, proof); }
   });
@@ -276,7 +287,7 @@ $("check").onclick = () => { const offer = $("offer").value.trim(); if (!offer) 
     drawFlags(`<h3>${f.length && v === "No obvious red flags" ? "Be careful" : v}</h3>${listOf(Array.isArray(r.reasons) ? r.reasons : [])}<p><b>Ask them:</b> ${esc(r.reply)}</p>${f.length ? "<p><b>Also spotted by our rules:</b></p>" : ""}`);
   } catch (e) { drawFlags(); toast(e.busy ? AI_BUSY : "AI is not working right now, so only the basic check ran."); } }); };
 function route() {
-  let h = location.hash.slice(1); if (h === "picks" && loaded && !picking && !savedPicks().length) { history.replaceState(null, "", "#find"); h = "find"; }
+  let h = location.hash.slice(1); if (h === "picks" && loaded && !picking && !savedPicks().length && state.picks?.list.length !== 0) { history.replaceState(null, "", "#find"); h = "find"; }
   const v = ["my-applications", "scam-check", "picks"].includes(h) ? h : "find";
   for (const s of ["find", "my-applications", "scam-check", "picks"]) { $("v-" + s).hidden = s !== v; const a = document.querySelector(`nav a[href="#${s}"]`); if (a) (v === "picks" ? s === "find" : s === v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); }
   if (h.startsWith("role-")) { if (!loaded) return; const r = find(h.slice(5)); r ? openRole(r) : toast("That internship is no longer listed. Here are today's."); }

@@ -1,7 +1,7 @@
 // Cloudflare Pages Function: POST /api/ai {task, data}. Needs a Workers AI binding named AI.
 // Prompts live on the server, so this endpoint cannot be used as a general free chatbot.
 import { TASKS, USABLE, parse } from "../../site/prompts.js";
-const reply = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+const reply = (body, status = 200, more = {}) => Response.json(body, { status, headers: { "Cache-Control": "no-store", ...more } });
 const PER_HOUR = 40;   // a whole campus can share one address, so this is not per student
 // The small model costs far less of the free allowance. Choosing internships needs better judgement, so the strong model goes first there.
 const SMALL = ["@cf/meta/llama-3.1-8b-instruct-fp8-fast", {}], STRONG = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", { response_format: { type: "json_object" } }];
@@ -28,7 +28,7 @@ export async function onRequestPost({ request, env }) {
     catch (e) { console.error("ai call failed", body.task, model, e?.message); continue; }
     try {
       const r = out.response ?? out.choices?.[0]?.message?.content, got = typeof r === "object" && r ? r : parse(String(r));
-      if (USABLE[body.task](got)) return reply(got);
+      if (USABLE[body.task](got)) return reply(got, 200, { "X-AI-Model": model });
     } catch {}
     console.error("ai reply unusable", body.task, model);   // never logs the reply, it can hold student data
   }

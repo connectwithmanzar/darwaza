@@ -7,7 +7,7 @@
 Good manners: one request at a time per provider that asks for it, robots.txt checked for every Workday site, a named user agent.
 """
 import concurrent.futures as cf, datetime as dt, gzip, hashlib, html, json, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
-from facts import FRESH, facts, lines, plain, quote
+from facts import FRESH, facts, lines, plain, quote, work
 
 HERE = pathlib.Path(__file__).parent
 OUT = HERE.parent / "site" / "jobs.json"
@@ -381,12 +381,14 @@ def main():
     for r in rows: r["f"] = field(r["t"]); r["city"] = re.sub(r" [A-Z]{2}$", "", r["city"]); r["c"] = re.sub(r"\s+(candidate portal|careers?)$", "", r["c"], flags=re.I)
     interns = []
     for r in dedupe([r for r in rows if (r.get("i") or is_intern(r["t"])) and r.get("e", "9") >= TODAY.isoformat() and current(r["t"], r["d"], plain(r["body"]))]):
-        x = facts(r["t"], r.pop("body")); given = r.pop("x", {}); r.pop("i", None)
+        body = r.pop("body"); x = facts(r["t"], body); doing = work(body); given = r.pop("x", {}); r.pop("i", None)
         pay = x.get("pay", {}).get("v")
         if pay == "commission": given.pop("pay", None)
         if pay == "unpaid" and given.get("pay", {}).get("v") == "paid": given["pay"]["not"] = x["pay"]["q"]   # listed as paid, but the text says otherwise
         if re.search(r"\bcampus\b.*\b(ambassador|promoter|partner|lead)|\bambassador\b", r["t"], re.I): x["promo"] = True
-        r["x"] = x | {k: ({"q": x[k]["q"]} if k in x and x[k]["v"] == v["v"] else {}) | v for k, v in given.items()}; r["seen"] = TODAY.isoformat(); interns.append(r)
+        r["x"] = x | {k: ({"q": x[k]["q"]} if k in x and x[k]["v"] == v["v"] else {}) | v for k, v in given.items()}; r["seen"] = TODAY.isoformat()
+        if doing: r["x"]["work"] = doing
+        interns.append(r)
     # A board that is briefly down keeps yesterday's internships for up to a week.
     try: old = json.loads(OUT.read_text()).get("internships", [])
     except Exception: old = []
@@ -395,7 +397,7 @@ def main():
     hiring = {r["c"] for r in interns}
     pitches, asked = [], set()
     for r in dedupe([r for r in rows if "body" in r and not r.get("i") and not is_intern(r["t"]) and r["c"] not in hiring]):
-        if r["c"] not in asked and (q := pitchable(r)): asked.add(r["c"]); r.pop("body"); pitches.append(r | {"q": q})   # one per company
+        if r["c"] not in asked and (q := pitchable(r)): asked.add(r["c"]); doing = work(r.pop("body")); pitches.append(r | {"q": q} | ({"x": {"work": doing}} if doing else {}))   # one per company
     if len(interns) < 20: sys.exit("Suspiciously few internships, so the previous jobs.json was kept.")
     data = dict(updated=dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"), boards=len(results), scanned=len(rows), internships=interns, pitches=pitches)
     tmp = OUT.with_suffix(".tmp"); tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace('},{"id"', '},\n{"id"')); tmp.replace(OUT)

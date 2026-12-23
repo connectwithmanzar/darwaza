@@ -1,5 +1,5 @@
 import assert from "node:assert"; import test from "node:test";
-import { flags } from "../site/scam.js"; import { fit } from "../site/fit.js"; import { TASKS, parse, pickNumber } from "../site/prompts.js"; import { candidates, hasSkill } from "../site/match.js"; import { onRequestPost } from "../functions/api/ai.js";
+import { flags } from "../site/scam.js"; import { fit } from "../site/fit.js"; import { TASKS, parse, pickNumber } from "../site/prompts.js"; import { candidates, hasSkill } from "../site/match.js"; import { doubts, honestWhy, ownWhy, pickRequest, readPicks, taste } from "../site/brain.js"; import { STUDENTS } from "../site/students.js"; import fs from "node:fs"; import { onRequestPost } from "../functions/api/ai.js";
 test("scam rules", () => {
   assert.ok(flags("Congratulations! Pay a refundable security deposit of Rs 2000 by UPI within 24 hours. hr.google@gmail.com").length >= 4);
   assert.ok(flags("Come to Dubai on a visit visa, we will convert it").length);
@@ -72,4 +72,37 @@ test("which internships the AI may choose from", () => {
   assert.equal(run([...many, ...gulf]).filter(id => id[0] === "g").length, 4); assert.equal(run([...many, ...gulf]).length, 12); assert.equal(run([many[0], ...gulf]).length, 12); assert.equal(run(many).length, 12);
   assert.equal(run(Array.from({ length: 9 }, (_, i) => P("x" + i)), { field: "Any field" }).length, 5);
   assert.deepEqual(run([P("a", { n: "Saudi Arabia", t: "IT Trainee (CO-OP)" })]), []); assert.equal(run([...five, P("h1", { c: "Honeywell" }), P("h2", { c: "Honeywell Technologies" })]).length, 6);
+});
+
+const ROLE = { id: "a", t: "Data Analyst Intern", c: "Acme", n: "India", city: "Pune", f: "Data & AI", d: "2026-12-20", x: { work: ["Build weekly sales reports in Excel", "Clean customer data"], skills: ["SQL", "Excel"], student: { v: true, q: "Students welcome" }, pay: { v: "paid", amt: "₹15,000 a month" } } };
+test("AI reasons must be backed by facts", () => {
+  const me = { field: "Data & AI", skills: "SQL", course: "BSc statistics", exp: "0" }, extra = "₹15,000 a month", ok = (w, m = me) => honestWhy(w, m, ROLE, extra);
+  for (const w of ["You know SQL, and this role builds weekly sales reports.", "You study statistics and the intern cleans customer data.", "The role uses Excel and pays ₹15,000 a month.", "You can excel here because you study statistics.", "As a statistics student, you can clean customer data.", "As a beginner, you can apply."]) assert.ok(ok(w), w);
+  for (const w of ["Your Python skills fit this role.", "You know Excel, which the role needs.", "Your experience in analytics suits this.", "It pays ₹40,000 a month.", "Option o3 is best.", "", "You study commerce and this role cleans data.", "As a marketing student, you suit this role."]) assert.ok(!ok(w), w);
+  assert.ok(!ok("Your statistics background fits.", { field: "Data & AI" })); assert.ok(ok("Your machine learning skills could help with customer data.", { skills: "ML" }));
+  assert.match(ownWhy(ROLE, me), /mentions SQL, which you listed/); assert.match(ownWhy(ROLE, {}), /“Build weekly sales reports in Excel”/);
+  const req = pickRequest([ROLE], me), got = readPicks({ picks: [{ id: "o0", why: "Your Python skills fit." }, { id: "o0", why: "again" }, { id: "o9", why: "no such post" }, {}] }, [ROLE], me, req);
+  assert.equal(got.length, 1); assert.ok(got[0].own && !/Python/.test(got[0].why)); assert.match(TASKS.picks(req), /Build weekly sales reports/); assert.ok(!TASKS.picks(pickRequest([ROLE], { name: "Asha Rao" })).includes("Asha"));
+});
+test("messages are checked for things the student never said", () => {
+  const me = { name: "Asha", course: "BSc statistics, 2nd year", skills: "SQL", grad: "2028", exp: "0" }, d = (m, p = "") => doubts(m, me, ROLE, p);
+  assert.deepEqual(d("Hello, I'm Asha, a 2nd year statistics student graduating in 2028. I use SQL. Could I help build weekly sales reports?"), []);
+  assert.equal(d("I know Tableau and improved sales by 35%.").length, 2); assert.match(d("I have 2 years of analytics experience.").join(), /experience/); assert.match(d("Thanks, [Your name]").join(), /blank/);
+  assert.match(d("See my work.", "https://a.dev/x cricket dashboard").join(), /left out the link/); assert.deepEqual(d("See https://a.dev/x, my cricket dashboard.", "https://a.dev/x cricket dashboard"), []); assert.match(d("Mail me at a@b.com").join(), /email/);
+});
+test("learns from what the student turned down", () => {
+  const R = (id, t, o = {}) => ({ ...ROLE, id, t, c: "C" + id, ...o }), list = [R("1", "Video Editing Intern"), R("2", "Graphic Design Intern"), R("3", "Video Producer Intern"), R("4", "UX Design Intern", { city: "Surat" })];
+  const go = nope => candidates(list, { field: "Any field" }, { today: "2026-12-22", max: 4, taste: taste(nope) }).map(r => r.id), no = (r, why) => ({ id: r.id, t: r.t, c: r.c, city: r.city, n: r.n, why });
+  assert.equal(go([no(list[0], "work")]).at(-1), "3"); assert.ok(!go([no(list[0], "work")]).includes("1")); assert.equal(go([no({ ...list[3], id: "z", c: "Z" }, "place")]).at(-1), "4"); assert.ok(!go([{ ...no(list[1], "company"), id: "z" }]).includes("2"));
+  assert.equal(taste([], [list[0]])(list[2]) > 0, true); assert.equal(taste()(list[0]), 0);
+});
+test("made-up students get a sensible shortlist from the live list", () => {
+  const d = JSON.parse(fs.readFileSync(new URL("../site/jobs.json", import.meta.url))), today = d.updated.slice(0, 10);
+  for (const s of STUDENTS) {
+    const near = r => s.me.where === "India" ? r.n === "India" : s.me.where === "Anywhere in the Gulf" ? r.n !== "India" : true;
+    const list = candidates(d.internships.filter(r => r.f === s.me.field && near(r)), s.me, { today, taste: taste(s.nope) }), wrong = list.filter(r => s.avoid.test(r.t));
+    assert.ok(list.length >= 5, s.say); assert.ok(wrong.length <= 2, `${s.say}: ${wrong.map(r => r.t)}`); assert.ok(list.every(r => fit(r, s.me).v !== "no"));
+    assert.ok(JSON.stringify({ task: "picks", data: pickRequest(list, { ...s.me, about: "x".repeat(9000) }, s.nope) }).length < 19000);
+    if (process.env.SHOW) console.log("\n" + s.say + "\n" + list.map(r => `  ${r.t.slice(0, 60)} | ${r.n} | ${(r.x.work || ["-"])[0].slice(0, 80)}`).join("\n"));
+  }
 });

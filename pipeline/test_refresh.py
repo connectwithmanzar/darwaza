@@ -1,5 +1,5 @@
 import datetime as dt, unittest
-from facts import facts
+from facts import facts, work
 import refresh as R
 from refresh import TODAY, allowed, current, dedupe, field, is_intern, pitchable, place, row
 D = TODAY.isoformat()
@@ -84,6 +84,10 @@ class Coverage(unittest.TestCase):
     def test_pitch_needs_a_welcome(self):
         p = lambda t, b: pitchable(R.row("", "A", t, "Pune, India", "https://a.co/1", D, b))
         self.assertTrue(p("Sales Associate", "Freshers are welcome to apply")); self.assertFalse(p("Sales Associate", "Experience: 0-2 years")); self.assertFalse(p("Executive", "Our leaders joined as freshers and students")); self.assertFalse(p("Staff Nurse", "Freshers welcome"))
+    def test_work(self):
+        post = "<p>About us</p><p>managing assets in excess of USD 1 billion</p><h3>Key Responsibilities:</h3><ul><li>Build weekly sales reports in Excel.</li><li>Clean customer data and fix errors</li></ul><h3>Requirements</h3><li>Working knowledge of SQL databases</li><h3>Benefits</h3><p>Support your growth with a certificate</p>"
+        self.assertEqual(work(post), ["Build weekly sales reports in Excel", "Clean customer data and fix errors"]); self.assertEqual(work("<p>Great company culture.</p>"), [])
+        self.assertTrue(all(len(l) <= 112 for l in work("<p>Responsibilities</p><p>Develop " + "very long words " * 20 + "</p>")))
     def test_returnship(self): self.assertFalse(is_intern("PMO Intern (Returnship Program)"))
 
 if __name__ == "__main__": unittest.main()
