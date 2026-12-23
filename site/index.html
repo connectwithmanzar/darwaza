@@ -8,18 +8,18 @@
 <meta name="theme-color" content="#ffffff"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css"></head><body>
 <header id="top"><a class="logo" href="#find" aria-label="Darwaza home"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="10" fill="#111"/><path d="M13 39V21a11 11 0 0 1 22 0v18Z" fill="#ffb700"/><path class="leaf" d="M13 39V21a11 11 0 0 1 11-11v29Z" fill="#fff"/><circle cx="21" cy="26" r="1.500" fill="#111"/></svg>Darwaza</a><a class="btn go" id="join-top" href="join.html" hidden>Join free</a><button class="burger" popovertarget="menu" aria-label="Menu"><i></i><i></i></button></header>
-<nav id="menu" popover aria-label="Main"><a href="#find">Find internships</a><a href="#apply-here">Apply on Darwaza</a><a href="#my-applications">My applications</a><a href="#scam-check">Scam check</a><a class="minor" href="post.html">Post an internship</a></nav>
+<nav id="menu" popover aria-label="Main"><a href="#find">Find internships</a><a href="#apply-here">Apply on Darwaza</a><a href="#my-applications">My applications</a><a href="#scam-check">Scam check</a><a href="#get-ready">Get ready</a><a class="minor" href="post.html">Post an internship</a></nav>
 <main>
 <section id="v-find">
 <div id="visitor" hidden>
  <div class="band hero"><h1><span><i>Internships</i></span> <span><i>you</i></span> <span><i>can</i></span> <span class="mark"><i>get</i></span></h1>
-  <label class="seek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13ZM20 20l-4.800-4.800"/></svg><input id="q" type="search" aria-label="Search role, company or city" placeholder="Role, company or city" autocomplete="off"></label></div>
+  <label class="seek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13ZM20 20l-4.800-4.800"/></svg><input id="q" type="search" aria-label="Search role, company or city" placeholder="Role, company or city" autocomplete="off"></label><button type="button" class="hi" id="v-high" aria-pressed="false">₹15,000+ a month <small></small></button></div>
  <div class="band first" id="listing"><div class="headrow"><h2 id="v-title">Internships in <em>India and the Gulf</em></h2><p class="soft" id="v-count" role="status">Loading…</p></div>
   <ul class="list" id="taste"></ul><p class="more" id="v-more"></p></div>
  <div class="band"><h2>Internships by field</h2><ul class="tiles" id="fields"></ul></div>
  <div class="band"><h2>Internships by place</h2><ul class="tiles" id="places"></ul></div>
  <div class="band split"><div class="scene" aria-hidden="true"><div class="gate"><b></b><b></b></div><ul id="scene"></ul></div>
-  <div class="stack"><p class="tagline">Free for students</p><h2>AI picks five you can actually get</h2><p>Tell us what you study and what you like. We read each employer's post, show you why you can apply, and help you write the message.</p><a class="btn go big" href="join.html">Join free</a><p class="soft small">About a minute. No password, no fees.</p></div></div>
+  <div class="stack"><p class="tagline">Free to use</p><h2>AI picks five you can actually get</h2><p>Tell us what you study and what you like. We read each employer's post, show you why you can apply, and help you write the message.</p><a class="btn go big" href="join.html">Join free</a><p class="soft small">About a minute. No password, no fees.</p></div></div>
  <div class="ticker" id="ticker" hidden><div aria-hidden="true"><ul></ul></div><button type="button" id="still"></button></div>
 </div>
 <div id="member" hidden>
@@ -49,7 +49,7 @@
   <h2 id="count">Internships</h2>
   <div role="tablist" aria-label="Can you apply?"><button role="tab" id="t-open" aria-controls="results">Open to you</button><button role="tab" id="t-ask" aria-controls="results">Ask first</button><button role="tab" id="t-no" aria-controls="results">Not for you</button></div>
   <div class="also"><button class="link" id="t-paid">Paid programmes</button><button class="link" id="t-pitch">Ask for an internship</button></div>
-  <div id="search"><input id="find-text" type="search" aria-label="Search role, company or city" placeholder="Role, company or city" autocomplete="off"><label class="tick"><input id="paid-only" type="checkbox"> Paid only</label></div>
+  <div id="search"><input id="find-text" type="search" aria-label="Search role, company or city" placeholder="Role, company or city" autocomplete="off"><label class="tick"><input id="paid-only" type="checkbox"> Paid only</label><label class="tick"><input id="high-only" type="checkbox"> ₹15,000+ a month</label></div>
   <p class="soft small" id="explain" style="margin-top:10px"></p>
   <ul class="list" id="results" aria-live="polite"></ul><button id="more" hidden>Show more</button>
  </div>
@@ -60,6 +60,10 @@
  <div class="panel bar join" data-join style="margin-top:14px"></div>
  <ul class="list" id="direct" aria-live="polite"><li><p>Loading internships…</p></li></ul>
  <div class="acts" style="margin-top:20px"><a class="btn" id="tell-here" target="_blank" rel="noopener">Share this page on WhatsApp</a><a class="btn" href="post.html">Post an internship</a></div></section>
+<section id="v-get-ready" class="band" hidden><div class="stack"><h2>Get ready to win it</h2><p>Finding and applying is free. If you want a person to help you with one internship, we can do that too.</p></div>
+ <ul class="list plans"><li><h3>Free</h3><p class="price">₹0</p><ul class="plain"><li>Every internship we find</li><li>Five AI matches at a time</li><li>A message written for you</li><li>Scam check</li><li>Applying</li></ul><a class="btn" href="#find">Find internships</a></li>
+ <li class="lit"><h3>Interview-ready pack</h3><p class="price">₹499 <small>once</small></p><ul class="plain"><li>Your CV rewritten for one internship</li><li>What to fix on your LinkedIn profile</li><li>A 30-minute practice interview, with written feedback</li></ul><a class="btn go" href="#find">Choose an internship</a></li></ul>
+ <div class="stack"><h3>How it works</h3><ol><li>Join free and open an internship in India.</li><li>Select “Want help winning this one?”</li><li>We email you. You pay by UPI only if you still want it.</li></ol><p>If you're not happy with your CV, you get your money back. We never invent anything on a CV or ask for your password. We can't promise an interview or an offer, and paying doesn't change your chances with a company.</p><p class="soft">One person does this work, so we take 5 students a week.</p></div></section>
 <section id="v-picks" class="band" hidden></section>
 <section id="v-my-applications" class="band" hidden><div class="stack"><h2>My applications</h2><p class="soft">Saved in this browser. Applications you send on Darwaza also go to us and that company. Follow up once, about a week after you write.</p><div class="bar"><p id="rate"></p><button id="copyrate">Copy my results</button></div><ul class="list" id="tracked"></ul></div></section>
 <section id="v-scam-check" class="band" hidden><div class="two">
@@ -69,10 +73,10 @@
 </div></section>
 </main>
 <footer><div class="cols"><p class="say">Find the internships that will take you.</p>
- <ul><li><b>Students</b></li><li><a href="#find">Find internships</a></li><li><a href="#apply-here">Apply on Darwaza</a></li><li><a href="#my-applications">My applications</a></li><li><a href="#scam-check">Scam check</a></li></ul>
+ <ul><li><b>Students</b></li><li><a href="#find">Find internships</a></li><li><a href="#apply-here">Apply on Darwaza</a></li><li><a href="#my-applications">My applications</a></li><li><a href="#scam-check">Scam check</a></li><li><a href="#get-ready">Get ready</a></li></ul>
  <ul><li><b>Companies</b></li><li><a href="post.html">Post an internship</a></li><li>Free during our trial</li></ul>
  <ul><li><b>Friends</b></li><li><a id="tell" target="_blank" rel="noopener">Share Darwaza on WhatsApp</a></li></ul></div>
- <div class="fine"><details><summary>Your privacy</summary><p>There are no passwords. Your details, resume and applications stay in this browser. When you press an AI button, the text you entered is sent to the AI service to write your answer, and Darwaza doesn't keep it. There are two exceptions. <b>If you join,</b> we store what you wrote and any CV you add, so we can contact you about internships. We don't give it to a company unless you apply. You can change or delete it on the <a href="join.html">Join page</a>, and we delete it a year after your last change. <b>If you apply here,</b> we store a copy of your details, message and CV for that application and share them only with that company. You can withdraw it from Applications, and we delete it after about 90 days.</p></details><details><summary>About these listings</summary><p>Listings come from employers' public career pages, Unstop, and companies that post here. Darwaza is not a recruiter and does not represent these companies. Always confirm visa rules, pay and eligibility with the employer. The checks read the employer's post by rule and can miss things, so read the post before you apply. AI can make mistakes too.</p></details></div>
+ <div class="fine"><details><summary>Your privacy</summary><p>There are no passwords. Your details, resume and applications stay in this browser. When you press an AI button, the text you entered is sent to the AI service to write your answer, and Darwaza doesn't keep it. There are two exceptions. <b>If you join,</b> we store what you wrote and any CV you add, so we can contact you about internships. We don't give it to a company unless you apply. You can change or delete it on the <a href="join.html">Join page</a>, and we delete it a year after your last change. <b>If you apply here,</b> we store a copy of your details, message and CV for that application and share them only with that company. You can withdraw it from Applications, and we delete it after about 90 days. <b>If you ask for paid help,</b> we store which internship it's for, and use your details and CV to do the work.</p></details><details><summary>About these listings</summary><p>Listings come from employers' public career pages, Unstop, and companies that post here. Darwaza is not a recruiter and does not represent these companies. Always confirm visa rules, pay and eligibility with the employer. The checks read the employer's post by rule and can miss things, so read the post before you apply. AI can make mistakes too.</p></details></div>
  <p class="word" aria-hidden="true"><i>D</i><i>a</i><i>r</i><i>w</i><i>a</i><i>z</i><i>a</i></p></footer>
 <dialog id="kit" aria-labelledby="kt"><div class="dh"><div><h3 id="kt"></h3><p id="ks"></p></div><button id="kx">Close</button></div><div class="db" id="kb"></div></dialog>
 <div id="toast" role="status" hidden></div>

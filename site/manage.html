@@ -5,7 +5,7 @@
 <form id="login" class="panel"><label>Password<input id="key" type="password" autocomplete="current-password"></label><p class="error" id="err" role="alert"></p><button class="go">Open</button></form>
 <div id="app" class="stack" hidden><div class="acts"><a class="btn" href="post.html" target="_blank">Add an internship</a><button id="fresh">Refresh</button><button id="out">Lock</button></div><div class="acts tabs"><button id="v-posts">Internships</button><button id="v-students">Students</button></div><p id="sum" role="status"></p><div id="find" class="grid" hidden><label>Search<input id="word" type="search" placeholder="Name, college, city or skill"></label><label>Field<select id="want"><option value="">All fields</option></select></label></div><div id="list" class="stack"></div></div>
 </main><script type="module">
-import { ANY, APPLICANT, FIELDS, POST, suits, WHERE } from "./trial.js";
+import { ANY, APPLICANT, FIELDS, HELP, HELP_PRICE, POST, suits, WHERE } from "./trial.js";
 const $ = id => document.getElementById(id), esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), day = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 let key = sessionStorage.getItem("dk") || "", posts = [], people = [], students = [], opened = 0, matching = 0, view = "posts";
 async function call(act, data = {}) { let r; try { r = await (await fetch("api/trial", { method: "POST", headers: { "Content-Type": "application/json", "X-Admin-Key": key }, body: JSON.stringify({ act, data }) })).json(); } catch { r = { error: "Couldn't reach the server. Please try again." }; } if (r.error) throw new Error(r.error); return r; }
@@ -58,15 +58,33 @@ Darwaza`;
 const GROUP = 40, groups = l => Array.from({ length: Math.ceil(l.length / GROUP) }, (_, i) => l.slice(i * GROUP, (i + 1) * GROUP));
 const tell = p => { const l = matches(p); return `<div class="stack intro"><p>${l.map(s => `${esc(s.name)} (${esc(s.city)})`).join(", ")}</p><label>Message<textarea rows="9" readonly>${esc(news(p))}</textarea></label><p class="small soft">Students are added as Bcc, so they can't see each other's email addresses. Keep it that way.</p>
  <div class="acts">${groups(l).map((g, i) => `<a class="btn go" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&bcc=${q(g.map(s => s.email).join(","))}&su=${q(newsTitle(p))}&body=${q(news(p))}`)}">Open in Gmail${l.length > GROUP ? ` (${i * GROUP + 1} to ${i * GROUP + g.length})` : ""}</a>`).join("")}<button data-copy="1">Copy message</button><button data-emails="${p.id}">Copy email addresses</button></div></div>`; };
-const student = s => `<div class="panel"><h3>${esc(s.name)}</h3><p>Wants ${esc(s.field === ANY ? "any field" : s.field)} · ${esc(WHERE[s.place] || "")}</p><p>${esc(study(s))}, graduating in ${esc(s.grad)} · ${esc(place(s))}</p>${s.skills ? `<p><b>Skills:</b> ${esc(s.skills)}</p>` : ""}<p class="soft small">${esc(s.email)}${s.phone ? ` · ${esc(s.phone)}` : ""} · Joined ${day(s.created)}</p>${links(s)}
+// Paid help: the student hears from you before paying, and pays you directly.
+const wants = s => { try { return s.helpstatus ? JSON.parse(s.help) : null; } catch { return null; } };
+const offer = (s, h) => `Hello ${s.name},
+
+Thank you for asking for help with the ${h.t}${/intern/i.test(h.t) ? "" : " internship"} at ${h.c}.
+
+For ₹${HELP_PRICE}, once, you get:
+- your CV rewritten for this internship
+- a list of what to fix on your LinkedIn profile
+- a 30-minute practice interview, with written feedback
+
+If you'd like to go ahead, pay ₹${HELP_PRICE} by UPI to [ADD YOUR UPI ID] and reply to this email${s.cv ? "" : " with your CV attached"}. Tell me two times that suit you for the interview.
+
+If you're not happy with your CV, I'll give your money back. I can't promise an interview or an offer, and applying is always free. If you've changed your mind, just ignore this email.
+
+Darwaza`;
+const helpRow = s => { const h = wants(s); return h ? `<div class="warn stack"><p><b>${HELP[s.helpstatus]}:</b> ${h.u ? `<a href="${esc(h.u)}" target="_blank" rel="noopener noreferrer">${esc(h.t)}</a>` : esc(h.t)} at ${esc(h.c)} · ${day(s.helped)}</p><div class="acts"><a class="btn go" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&to=${q(s.email)}&su=${q(`Help with your ${h.t} application`)}&body=${q(offer(s, h))}`)}">Open the offer in Gmail</a><select data-help="${s.id}" aria-label="Help for ${esc(s.name)}">${Object.entries(HELP).map(([k, v]) => `<option value="${k}"${k === s.helpstatus ? " selected" : ""}>${v}</option>`).join("")}</select></div></div>` : ""; };
+const student = s => `<div class="panel"><h3>${esc(s.name)}</h3>${helpRow(s)}<p>Wants ${esc(s.field === ANY ? "any field" : s.field)} · ${esc(WHERE[s.place] || "")}</p><p>${esc(study(s))}, graduating in ${esc(s.grad)} · ${esc(place(s))}</p>${s.skills ? `<p><b>Skills:</b> ${esc(s.skills)}</p>` : ""}<p class="soft small">${esc(s.email)}${s.phone ? ` · ${esc(s.phone)}` : ""} · Joined ${day(s.created)}</p>${links(s)}
  <div class="acts">${s.cv ? `<button data-cv="${s.id}" data-of="student">Download CV</button>` : ""}<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&to=${q(s.email)}`)}">Email in Gmail</a>${s.phone ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${s.phone.replace(/\D/g, "")}?text=${q(`Hi ${s.name}, this is Darwaza. You joined to hear about internships.`)}">Message on WhatsApp</a>` : ""}<button class="bad" data-delete="student" data-id="${s.id}">Delete</button></div></div>`;
+const active = s => !!s.helpstatus && s.helpstatus !== "done";
 function drawStudents() {
-  const words = $("word").value.toLowerCase().split(/\s+/).filter(Boolean), f = $("want").value, l = students.filter(s => (!f || s.field === f || s.field === ANY) && words.every(w => `${s.name} ${s.college} ${s.course} ${s.city} ${s.skills} ${s.email}`.toLowerCase().includes(w)));
+  const words = $("word").value.toLowerCase().split(/\s+/).filter(Boolean), f = $("want").value, l = students.filter(s => (!f || s.field === f || s.field === ANY) && words.every(w => `${s.name} ${s.college} ${s.course} ${s.city} ${s.skills} ${s.email}`.toLowerCase().includes(w))).sort((a, b) => active(b) - active(a));
   $("sum").textContent = `${students.length} student${students.length === 1 ? " has" : "s have"} joined.${l.length < students.length ? ` Showing ${l.length}.` : ""}`;
   $("list").innerHTML = l.slice(0, 200).map(student).join("") + (l.length > 200 ? `<p>Showing the newest 200. Search to find others.</p>` : "") || `<p class="panel">${students.length ? "No students match this search." : `No students yet. Share this page with them: ${esc(new URL("join", location.href))}`}</p>`;
 }
 function draw() {
-  for (const v of ["posts", "students"]) $("v-" + v).setAttribute("aria-pressed", view === v); $("v-students").textContent = `Students (${students.length})`; $("find").hidden = view !== "students";
+  for (const v of ["posts", "students"]) $("v-" + v).setAttribute("aria-pressed", view === v); const need = students.filter(active).length; $("v-students").textContent = `Students (${students.length})${need ? `, ${need} want${need === 1 ? "s" : ""} help` : ""}`; $("find").hidden = view !== "students";
   if (view === "students") return drawStudents();
   $("sum").textContent = `${posts.filter(p => p.status === "pending").length} to check, ${posts.filter(p => p.status === "live").length} live, ${people.length} applicant${people.length === 1 ? "" : "s"}, ${people.filter(a => a.status === "new").length} waiting for an introduction.`;
   $("list").innerHTML = ["pending", "live", "closed"].map(s => { const mine = posts.filter(p => p.status === s); return mine.length ? `<h2>${POST[s]}</h2>` + mine.map(p => { const who = people.filter(a => a.post === p.id); return `<div class="panel"><h3>${esc(p.title)}</h3><p>${esc(p.company)} · ${esc([p.city, p.remote ? "Remote" : ""].filter(Boolean).join(" · "))} · ${p.stipend ? `₹${p.stipend.toLocaleString("en-IN")} a month` : "Unpaid"} · ${p.months} month${p.months === 1 ? "" : "s"} · ${p.openings} opening${p.openings === 1 ? "" : "s"}</p><p class="soft small">Last date ${day(p.closes)} · ${esc(p.contact)}, ${esc(p.email)} · <a href="${esc(p.website)}" target="_blank" rel="noopener noreferrer">Website</a></p>
@@ -92,6 +110,6 @@ $("list").onclick = safe(async e => { const b = e.target.closest("[data-post],[d
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = b.dataset.delete === "post" ? "Delete it and its applicants?" : "Delete for good?"; return; }
     await call("delete-" + b.dataset.delete, { id }); } else await call("set-post", { id, status: b.dataset.post });
   await load(); });
-$("list").onchange = safe(async e => { const id = +e.target.dataset.person; if (id) { await call("set-person", { id, status: e.target.value }); await load(); } });
+$("list").onchange = safe(async e => { if (e.target.dataset.help) { await call("set-help", { id: +e.target.dataset.help, status: e.target.value }); await load(); return; } const id = +e.target.dataset.person; if (id) { await call("set-person", { id, status: e.target.value }); await load(); } });
 if (key) safe(load)();
 </script></body></html>

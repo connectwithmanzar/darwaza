@@ -91,3 +91,15 @@ test("which students fit a post", () => {
   assert.ok(suits(post, s)); assert.ok(suits(post, { ...s, field: "Any field" })); assert.ok(!suits(post, { ...s, field: "Finance" })); assert.ok(!suits(post, { ...s, city: "Pune" })); assert.ok(suits(post, { ...s, city: "Pune", place: "any" }));
   assert.ok(!suits(post, { ...s, city: "Pune", place: "remote" })); assert.ok(suits({ ...post, remote: 1 }, { ...s, city: "Pune", place: "remote" })); assert.ok(!suits({ field: "Marketing", city: "", remote: 1 }, s));
 });
+test("paid help: only for joined students, one at a time, five a week, and private", async () => {
+  const t = setup(), ask = (token, o = {}) => t.send("help", { token, title: "Marketing Intern", company: "Asha Foods", link: "https://a.example.com/x", ...o }), all = async () => (await t.send("list", {}, { key: KEY })).students;
+  assert.equal((await ask("guess")).status, 401); const tokens = []; for (let i = 0; i < 6; i++) tokens.push((await t.send("join", { ...JOIN, email: `h${i}@example.com` })).token);
+  assert.equal((await ask(tokens[0], { title: "" })).status, 400); assert.ok((await ask(tokens[0], { link: "javascript:alert(1)" })).ok); assert.equal((await ask(tokens[0])).status, 409);
+  let one = (await all()).find(s => s.email === "h0@example.com"); assert.equal(one.helpstatus, "new"); assert.equal(JSON.parse(one.help).u, "");
+  for (let i = 1; i < 5; i++) assert.ok((await ask(tokens[i])).ok); assert.match((await ask(tokens[5])).error, /places/); assert.ok((await t.send("nohelp", { token: tokens[4] })).ok); assert.ok((await ask(tokens[5])).ok);
+  assert.equal((await t.send("set-help", { id: one.id, status: "paid" })).status, 401); assert.equal((await t.send("set-help", { id: one.id, status: "x" }, { key: KEY })).status, 400);
+  await t.send("set-help", { id: one.id, status: "paid" }, { key: KEY }); assert.equal((await t.send("nohelp", { token: tokens[0] })).status, 409);
+  await t.send("set-help", { id: 5, status: "paid" }, { key: KEY }); assert.equal((await all()).find(s => s.id === 5).helpstatus, "");
+  await t.send("join", { ...JOIN, token: tokens[0], email: "h0@example.com", city: "Delhi" }); one = (await all()).find(s => s.id === one.id); assert.equal(one.helpstatus, "paid"); assert.ok(!("help" in (await t.send("me", { token: tokens[0] })).me));
+  await t.send("leave", { token: tokens[0] }); assert.ok(!(await all()).some(s => s.id === one.id));
+});

@@ -4,6 +4,7 @@ import { candidates, daysTo, score as base } from "./match.js";
 import { flags } from "./scam.js";
 import { fit, LABEL } from "./fit.js";
 import { joined, remember, trial } from "./send.js";
+import { HELP_PRICE } from "./trial.js";
 import { calm, countTo, mine, morph, still, typing } from "./motion.js";
 import { PROGRAMMES } from "./programmes.js";
 
@@ -16,7 +17,7 @@ const PLACES = ["India and the Gulf", "India", "Anywhere in the Gulf", ...GULF, 
 const STATUS = ["Saved", "Applied", "Got a reply", "Interview", "Offer", "No reply", "Rejected"];
 const REPLIED = ["Got a reply", "Interview", "Offer", "Rejected"];
 const INPUTS = ["level", "grad", "exp", "home", "field", "where", "skills", "name", "course", "about"];
-const TABS = ["open", "ask", "no", "paid", "pitch"], VIEWS = ["find", "apply-here", "my-applications", "scam-check", "picks"];
+const TABS = ["open", "ask", "no", "paid", "pitch"], VIEWS = ["find", "apply-here", "my-applications", "scam-check", "picks", "get-ready"];
 const EXPLAIN = {
   open: "The post says students or beginners like you can apply, and we found nothing that rules you out.",
   ask: "Nothing rules you out, but something important is unclear. Ask the employer before you spend time on it.",
@@ -27,7 +28,7 @@ const EXPLAIN = {
 
 /* ---------- saved state ---------- */
 const KEY = "darwaza2";
-let state = { me: {}, tracked: [], tab: "open", seen: null, picks: null, nope: [], skip: [] };
+let state = { me: {}, tracked: [], tab: "open", seen: null, picks: null, nope: [], skip: [], help: null };
 try {
   const now = JSON.parse(localStorage.getItem(KEY) || "null"), old = JSON.parse(localStorage.getItem("darwaza1") || "null");
   if (now) state = { ...state, ...now };
@@ -76,7 +77,8 @@ function inPlace(r, w = state.me.where) {
   if (w === "Remote") return r.r;
   return r.n === w || r.city.startsWith(w);
 }
-const found = r => { const has = `${r.t} ${r.c} ${r.city} ${r.n} ${r.f}`.toLowerCase(); return $("find-text").value.toLowerCase().split(/\s+/).every(w => has.includes(w)) && (!$("paid-only").checked || r.x?.pay?.v === "paid"); };
+const HIGH = 15000, high = r => { const p = r.x?.pay?.amt || "", n = /₹.*a month/.test(p) && p.match(/\d[\d,]*/); return !!n && +n[0].replace(/,/g, "") >= HIGH; };   // the lowest pay in the post counts, so a range can't mislead
+const found = r => { const has = `${r.t} ${r.c} ${r.city} ${r.n} ${r.f}`.toLowerCase(); return $("find-text").value.toLowerCase().split(/\s+/).every(w => has.includes(w)) && (!$("paid-only").checked || r.x?.pay?.v === "paid") && (!$("high-only").checked || high(r)); };
 const inField = r => !state.me.field || state.me.field === FIELDS[0] || r.f === state.me.field;
 const score = r => base(r, state.me, localDay()) + (fresh.has(r.id) ? 2 : 0);
 function spread(list) { // best first, but no employer fills the page: each repeat drops down
@@ -131,15 +133,16 @@ function draw() {
 }
 
 /* ---------- visitors: search first, then a page of cards, fields and places ---------- */
-const NICK = { "Core engineering & science": "Engineering", "Law & policy": "Law" }, SHOW = 9, look = { f: "", p: "" }, UG = { level: "ug", exp: "0", home: "india" };
+const NICK = { "Core engineering & science": "Engineering", "Law & policy": "Law" }, SHOW = 9, look = { f: "", p: "", h: false }, UG = { level: "ug", exp: "0", home: "india" };
 const stillLabel = () => $("still").textContent = calm() ? "Play motion" : "Pause motion"; $("still").onclick = () => { still(!calm()); stillLabel(); };
 const rank = new Map(), rankOf = r => { if (!rank.has(r.id)) rank.set(r.id, base(r, UG, localDay()) + (r.s === "darwaza" ? 900 : 0) + (fit(r, UG).v === "open" ? 60 : 0) + (r.x?.pay?.amt ? 30 : 0)); return rank.get(r.id); };
 function mixed(list) { // no company twice, and at most two from one field, until there is nothing else to show
   const a = [], b = [], n = {}; for (const r of list) (a.length < SHOW && !a.some(x => x.c === r.c) && (look.f || (n[r.f] || 0) < 2) ? (n[r.f] = (n[r.f] || 0) + 1, a) : b).push(r); return [...a, ...b].slice(0, SHOW);
 }
 function drawListing() {
-  const words = $("q").value.toLowerCase().split(/\s+/), list = roles.filter(r => (!look.f || r.f === look.f) && inPlace(r, look.p) && words.every(w => `${r.t} ${r.c} ${r.city} ${r.n} ${r.f}`.toLowerCase().includes(w))).sort((a, b) => rankOf(b) - rankOf(a));
-  $("v-title").innerHTML = `${look.f ? `<em>${esc(NICK[look.f] || look.f)}</em> internships` : look.p === "Remote" ? "<em>Remote</em> internships" : "Internships"}${look.p === "Remote" ? look.f ? ", <em>remote</em>" : "" : ` in <em>${esc((look.p || PLACES[0]).replace("Anywhere in", ""))}</em>`}${look.f || look.p ? ` <button class="clear" id="clear">Clear</button>` : ""}`;
+  const words = $("q").value.toLowerCase().split(/\s+/), list = roles.filter(r => (!look.h || high(r)) && (!look.f || r.f === look.f) && inPlace(r, look.p) && words.every(w => `${r.t} ${r.c} ${r.city} ${r.n} ${r.f}`.toLowerCase().includes(w))).sort((a, b) => rankOf(b) - rankOf(a));
+  $("v-title").innerHTML = `${look.f || look.h ? `<em>${esc([look.h && "High-paid", NICK[look.f] || look.f].filter(Boolean).join(" "))}</em> internships` : look.p === "Remote" ? "<em>Remote</em> internships" : "Internships"}${look.p === "Remote" ? look.f || look.h ? ", <em>remote</em>" : "" : ` in <em>${esc((look.p || PLACES[0]).replace("Anywhere in", ""))}</em>`}${look.f || look.p || look.h ? ` <button class="clear" id="clear">Clear</button>` : ""}`;
+  $("v-high").setAttribute("aria-pressed", look.h); $("v-high").querySelector("small").textContent = roles.filter(high).length || "";
   countTo($("v-count"), list.length, n => `${n.toLocaleString("en-IN")} ${n === 1 ? "internship" : "internships"} open`);
   $("taste").innerHTML = mixed(list).map((r, i) => card(r).replace("<li ", `<li style="--i:${i}" `)).join("") || `<li><h3>Nothing matches that today</h3><p>Try fewer words, or pick a field below. New internships arrive every morning.</p></li>`;
   $("v-more").innerHTML = list.length > SHOW ? `<a href="join.html${look.f ? `?field=${encodeURIComponent(look.f)}` : ""}">Join free to see all ${list.length.toLocaleString("en-IN")}</a>` : "";
@@ -154,8 +157,8 @@ function drawVisitor() {
   const mix = new Set(); $("scene").innerHTML = paid.filter(r => !mix.has(r.f) && mix.add(r.f)).slice(0, 3).map(r => `<li>${tile(r)}<div><b>${esc(r.t)}</b><small>${esc(payOf(r))}</small></div></li>`).join("");
 }
 $("q").addEventListener("input", drawListing);
-$("visitor").addEventListener("click", e => { const b = e.target.closest("[data-lookf],[data-lookp],#clear"); if (!b) return;
-  if (b.id === "clear") look.f = look.p = ""; else if ("lookf" in b.dataset) look.f = b.dataset.lookf; else look.p = b.dataset.lookp;
+$("visitor").addEventListener("click", e => { const b = e.target.closest("[data-lookf],[data-lookp],#clear,#v-high"); if (!b) return;
+  if (b.id === "clear") look.f = look.p = "", look.h = false; else if (b.id === "v-high") look.h = !look.h; else if ("lookf" in b.dataset) look.f = b.dataset.lookf; else look.p = b.dataset.lookp;
   if (b.id !== "clear") $("q").value = ""; morph(() => { drawListing(); $("listing").scrollIntoView({ block: "start" }); }); });
 typing($("q"), ["marketing", "data intern", "finance mumbai", "software remote", "design"]);
 
@@ -281,7 +284,9 @@ function drawRole(r, kit) {
   <details><summary>A sample to make first, your weak spot, and practice questions</summary><div class="stack"><h3>Make this first: ${esc(kit.project?.title)}</h3><ol>${(kit.project?.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol><p>Finish it, paste the link above, and write the message again.</p></div>
   <div class="stack"><h3>Your weak spot</h3><p>${esc(kit.gap)}</p></div>
   <div class="stack"><h3>Practise these questions</h3><ul class="plain">${(kit.questions || []).map(s => `<li>${esc(s)}</li>`).join("")}</ul></div></details>` : ""}
-  ${here && mem && !sent ? applyForm(r) : ""}`;
+  ${here && mem && !sent ? applyForm(r) : ""}${f && f.v !== "no" && r.n === "India" && joined()?.token ? helpBox(r) : ""}`;
+  if ($("ask-help")) $("ask-help").onclick = () => askHelp(r);
+  if ($("no-help")) $("no-help").onclick = () => noHelp(r);
   if (here && mem && !sent) wireApply(r);
   $("share").onclick = () => copy(shareText(r), "Copied. Send it to a friend.");
   if (!mem) return;
@@ -294,6 +299,26 @@ function drawRole(r, kit) {
   if ($("usemsg")) $("usemsg").onclick = () => { if (!$("apply").elements) return $("apply").scrollIntoView(); $("apply").elements.note.value = $("msg").value.slice(0, 1500); $("apply").oninput(); $("apply").scrollIntoView(); $("apply").elements.note.focus({ preventScroll: true }); };
   if ($("done")) $("done").onclick = () => { track(r, "Applied", { kit, proof: $("proof").value.trim() }); $("kit").close(); toast("Added to My applications"); };
 }
+/* ---------- optional paid help with one internship. Nothing is paid here: we email first ---------- */
+function helpBox(r) {
+  const h = state.help; if (h && h.id !== r.id && Date.now() - h.at < 30 * 864e5) return "";
+  if (h?.id === r.id) return `<div class="panel stack help"><h3>You asked for help with this one</h3><p>We'll email ${esc(joined().form?.email || "you")} to confirm. You haven't paid anything.</p><p class="tag" id="herr" role="alert"></p><div class="acts"><button id="no-help">Cancel my request</button></div></div>`;
+  return `<details class="panel help"><summary>Want help winning this one? ₹${HELP_PRICE}, optional</summary><div class="stack"><ul class="plain"><li>Your CV rewritten for this internship</li><li>What to fix on your LinkedIn profile</li><li>A 30-minute practice interview, with written feedback</li></ul>
+   <p><b>Pay nothing now.</b> We email you first, and you pay by UPI if you still want it. If you're not happy with your CV, you get your money back.</p><p class="tag" id="herr" role="alert"></p><button class="sun big" id="ask-help">Ask for help</button>
+   <p class="soft small">Applying is always free. Paying doesn't change your matches or your chances with a company, and we can't promise an interview. We'll use the details and any CV you joined with.</p></div></details>`;
+}
+async function askHelp(r) {
+  $("herr").textContent = ""; let res; await busy($("ask-help"), "Sending…", async () => { res = await trial("help", { token: joined()?.token, title: r.t, company: r.c, link: r.u }); });
+  if (res.join) { remember(null); location.href = joinLink(r); return; }
+  if (!res.ok) return $("herr") && ($("herr").textContent = res.error || "Please try again.");
+  state.help = { id: r.id, at: Date.now() }; save(); $("kit").close(); toast("Request sent. We'll email you before you pay anything.");
+}
+async function noHelp(r) {
+  $("herr").textContent = ""; let res; await busy($("no-help"), "Cancelling…", async () => { res = await trial("nohelp", { token: joined()?.token }); });
+  if (!res.ok && !res.join) return $("herr").textContent = res.error || "Please try again.";
+  state.help = null; save(); $("kit").close(); toast("Cancelled. You don't owe anything.");
+}
+
 /* ---------- applying on Darwaza, for internships companies posted here ---------- */
 const drafts = {};
 function applyForm(r) { // who they are comes from the details they joined with, so this only asks for a message
@@ -366,7 +391,7 @@ $("grad").innerHTML = `<option value="">Choose year</option>` + Array.from({ len
 $("field").innerHTML = FIELDS.map(f => `<option>${esc(f)}</option>`).join(""); $("where").innerHTML = PLACES.map(f => `<option>${esc(f)}</option>`).join("");
 for (const id of INPUTS) { if (state.me[id]) $(id).value = state.me[id]; $(id).addEventListener("input", () => { state.me[id] = $(id).value; shown = 20; save(); draw(); }); }
 for (const t of TABS) $("t-" + t).onclick = () => { state.tab = t; shown = 20; save(); draw(); };
-for (const id of ["find-text", "paid-only"]) $(id).addEventListener("input", () => { shown = 20; draw(); });
+for (const id of ["find-text", "paid-only", "high-only"]) $(id).addEventListener("input", () => { shown = 20; draw(); });
 $("more").onclick = () => { shown += 20; draw(); };
 $("kx").onclick = () => $("kit").close(); $("kit").addEventListener("close", () => { run++; if (location.hash.startsWith("#role-")) history.replaceState(null, "", location.hash.startsWith("#role-dw") ? "#apply-here" : "#find"); });
 $("copyrate").onclick = () => { const s = results(); copy(`Darwaza results: ${s.sent} sent, ${s.back} replies, ${s.talks} interviews or offers.`, "Results copied"); };
