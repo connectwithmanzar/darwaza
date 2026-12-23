@@ -110,8 +110,8 @@ export async function onRequestPost({ request, env }) {
       if (b.act === "nohelp") { if (me.helpstatus === "paid") return reply({ error: "You've already paid, so please reply to our email to cancel." }, 409); await DB.prepare("UPDATE students SET help = '', helped = '', helpstatus = '' WHERE id = ? AND helpstatus IN ('new', 'emailed')").bind(me.id).run(); return reply({ ok: true }); }
       if (me.helpstatus && me.helpstatus !== "done") return reply({ error: "You've already asked for help. We'll email you." }, 409);
       const { value, pack, error } = readHelp(d); if (error) return reply({ error }, 400);
-      const done = await DB.prepare("UPDATE students SET help = ?, helped = ?, pack = ?, helpstatus = 'new' WHERE id = ? AND (SELECT COUNT(*) FROM students WHERE helped > ? AND COALESCE(pack, 'ready') = ?) < ?").bind(value, now(), pack, me.id, ago(7), pack, PACKS[pack].week).run();   // one person does this work, so places are limited
-      return done.meta.changes ? reply({ ok: true }) : reply({ error: "This package is full for this week. Please try again in a few days." }, 409);
+      const done = await DB.prepare("UPDATE students SET help = ?, helped = ?, pack = ?, helpstatus = 'new' WHERE id = ? AND (SELECT COUNT(*) FROM students WHERE helped > ? AND COALESCE(pack, 'ready') = ?) < ?").bind(value, now(), pack, me.id, ago(PACKS[pack].days), pack, PACKS[pack].places).run();   // one person does this work, so places are limited
+      return done.meta.changes ? reply({ ok: true }) : reply({ error: `This package is full right now. Please try again in ${pack === "apply" ? "a few weeks" : "a few days"}.` }, 409);
     }
     if (b.act === "leave") {
       await DB.batch([DB.prepare("DELETE FROM students WHERE token = ?").bind(await hash(String(d.token || ""))), DB.prepare(NO_STUDENT_ORPHANS)]); return reply({ ok: true });

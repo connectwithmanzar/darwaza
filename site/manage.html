@@ -5,7 +5,7 @@
 <form id="login" class="panel"><label>Password<input id="key" type="password" autocomplete="current-password"></label><p class="error" id="err" role="alert"></p><button class="go">Open</button></form>
 <div id="app" class="stack" hidden><div class="acts"><a class="btn" href="post.html" target="_blank">Add an internship</a><button id="fresh">Refresh</button><button id="out">Lock</button></div><div class="acts tabs"><button id="v-posts">Internships</button><button id="v-students">Students</button></div><p id="sum" role="status"></p><div id="find" class="grid" hidden><label>Search<input id="word" type="search" placeholder="Name, college, city or skill"></label><label>Field<select id="want"><option value="">All fields</option></select></label></div><div id="list" class="stack"></div></div>
 </main><script type="module">
-import { ANY, APPLICANT, FIELDS, APPLY_COUNT, HELP, PACKS, POST, rupees, suits, WHERE } from "./trial.js";
+import { ANY, APPLICANT, FIELDS, APPLY_WEEKLY, APPLY_WEEKS, HELP, PACKS, POST, rupees, suits, WHERE } from "./trial.js";
 const $ = id => document.getElementById(id), esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), day = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 let key = sessionStorage.getItem("dk") || "", posts = [], people = [], students = [], opened = 0, matching = 0, view = "posts";
 async function call(act, data = {}) { let r; try { r = await (await fetch("api/trial", { method: "POST", headers: { "Content-Type": "application/json", "X-Admin-Key": key }, body: JSON.stringify({ act, data }) })).json(); } catch { r = { error: "Couldn't reach the server. Please try again." }; } if (r.error) throw new Error(r.error); return r; }
@@ -65,9 +65,9 @@ const offer = (s, h) => { const p = packOf(s), all = s.pack === "apply", cv = s.
 
 Thank you for asking ${all ? "us to help you apply" : `for help${h.t ? ` with ${forWhat(h)}` : ""}`}.
 
-For ${rupees(p.price)}, once, you get:
-${all ? `- ${APPLY_COUNT} internships picked for you by a person
-- ${APPLY_COUNT} personal applications, ready within 7 days
+For ${rupees(p.price)}, ${all ? `for ${APPLY_WEEKS} weeks` : "once"}, you get:
+${all ? `- ${APPLY_WEEKLY} internships picked for you by a person every week
+- ${APPLY_WEEKLY} personal applications a week, ${APPLY_WEEKLY * APPLY_WEEKS} in all
 - an email or LinkedIn message for each one, and who to send it to when I can find them
 - your CV rewritten for the one you want most` : `- your CV rewritten for ${h.t ? "this" : "one"} internship`}
 - a list of what to fix on your LinkedIn profile
@@ -79,7 +79,7 @@ If you'd like to go ahead, pay ${rupees(p.price)} by UPI to [ADD YOUR UPI ID] an
 ${all ? `
 You approve every application before it goes out. I send the ones that don't need a login. For the rest, I get it ready and you press send. I'll never ask for your passwords.
 ` : ""}
-${all ? `If I prepare fewer than ${APPLY_COUNT}, I'll give back ${rupees(200)} for each one missing.` : "If you're not happy with your CV, I'll give your money back."} You're paying for my work, not for an internship, so I can't promise a reply, an interview or an offer. Applying yourself is always free. If you've changed your mind, just ignore this email.
+${all ? `If I prepare fewer than ${APPLY_WEEKLY * APPLY_WEEKS} in the ${APPLY_WEEKS} weeks, I'll give back ${rupees(50)} for each one missing. This is one payment and doesn't renew.` : "If you're not happy with your CV, I'll give your money back."} You're paying for my work, not for an internship, so I can't promise a reply, an interview or an offer. Applying yourself is always free. If you've changed your mind, just ignore this email.
 
 First Break`; };
 const helpRow = s => { const h = wants(s); return h ? `<div class="warn stack"><p><b>${HELP[s.helpstatus]}, ${rupees(packOf(s).price)}:</b> ${!h.t ? packOf(s).name : `${h.u ? `<a href="${esc(h.u)}" target="_blank" rel="noopener noreferrer">${esc(h.t)}</a>` : esc(h.t)} at ${esc(h.c)}`} · ${day(s.helped)}${s.aiuntil > new Date().toISOString() ? ` · Unlocked until ${day(s.aiuntil)}` : ""}</p><div class="acts"><a class="btn go" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&to=${q(s.email)}&su=${q(h.t ? `Help with your ${h.t} application` : `Your ${packOf(s).name}`)}&body=${q(offer(s, h))}`)}">Open the offer in Gmail</a><select data-help="${s.id}" aria-label="Help for ${esc(s.name)}">${Object.entries(HELP).map(([k, v]) => `<option value="${k}"${k === s.helpstatus ? " selected" : ""}>${v}</option>`).join("")}</select></div></div>` : ""; };

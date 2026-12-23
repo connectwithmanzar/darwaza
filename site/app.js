@@ -312,7 +312,7 @@ function helpBox(r) {
     : `<div class="panel stack help"><h3>You asked for help with this one</h3><p>We'll email ${esc(joined().form?.email || "you")} to confirm. You haven't paid anything.</p><p class="tag" id="herr" role="alert"></p><div class="acts"><button id="no-help">Cancel my request</button></div></div>`;
   return `<details class="panel help"><summary>Want help winning this one? ${rupees(PACKS.ready.price)}, optional</summary><div class="stack"><ul class="plain"><li>Your CV rewritten for this internship</li><li>What to fix on your LinkedIn profile</li><li>All internships paying ₹15,000+ a month, for 30 days</li><li>Messages written by AI for any internship, for 30 days</li><li>5 likely interview questions, with written feedback on your answers</li></ul>
    <p><b>Pay nothing now.</b> We email you first, and you pay by UPI if you still want it. If you're not happy with your CV, you get your money back.</p><p class="tag" id="herr" role="alert"></p><button class="sun big" id="ask-help">Ask for help</button>
-   <p>Short on time? <a href="#get-ready" data-shut>We can apply to 10 for you</a>.</p>
+   <p>Short on time? <a href="#get-ready" data-shut>We can apply to 10 a week for you</a>.</p>
    <p class="soft small">Applying yourself is always free. Paying doesn't change your chances with a company, and we can't promise an interview. We'll use the details and any CV you joined with.</p></div></details>`;
 }
 async function askHelp(r) {

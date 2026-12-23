@@ -7,8 +7,8 @@ export const POST = { pending: "Waiting for you", live: "Live", closed: "Closed"
 export const GULF_ON = false;
 export const KEEP_DAYS = 90;
 // Optional paid help. Nothing is paid on the site: the owner emails the student, and does the work by hand.
-// "week" is how many requests each package takes in any 7 days, because one person does the work.
-export const PACKS = { ready: { name: "Interview-ready pack", price: 499, week: 3 }, apply: { name: "Apply-for-me pack", price: 1999, week: 1 } }, APPLY_COUNT = 10, AI_DAYS = 30;
+// Each package takes "places" requests in any "days" days, because one person does the work. The ₹1,999 one runs for 4 weeks, so it takes one student at a time.
+export const PACKS = { ready: { name: "Interview-ready pack", price: 499, places: 3, days: 7 }, apply: { name: "Apply-for-me pack", price: 1999, places: 1, days: 28 } }, APPLY_WEEKLY = 10, APPLY_WEEKS = 4, AI_DAYS = 30;
 export const rupees = n => "₹" + n.toLocaleString("en-IN");
 export const HELP = { new: "Asked for help", emailed: "Waiting for payment", paid: "Paid, work to do", done: "Done" };
 const DAY = 864e5, addDays = (d, n) => new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);

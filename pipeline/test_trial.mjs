@@ -92,7 +92,7 @@ test("which students fit a post", () => {
   assert.ok(!suits(post, { ...s, city: "Pune", place: "remote" })); assert.ok(suits({ ...post, remote: 1 }, { ...s, city: "Pune", place: "remote" })); assert.ok(!suits({ field: "Marketing", city: "", remote: 1 }, s));
 });
 test("paid packages: only for joined students, one at a time, limited each week, and private", async () => {
-  const t = setup(), ask = (token, o = {}) => t.send("help", { token, pack: "ready", title: "Marketing Intern", company: "Asha Foods", link: "https://a.example.com/x", ...o }), all = async () => (await t.send("list", {}, { key: KEY })).students, W = PACKS.ready.week;
+  const t = setup(), ask = (token, o = {}) => t.send("help", { token, pack: "ready", title: "Marketing Intern", company: "Asha Foods", link: "https://a.example.com/x", ...o }), all = async () => (await t.send("list", {}, { key: KEY })).students, W = PACKS.ready.places;
   assert.equal((await ask("guess")).status, 401); const k = []; for (let i = 0; i < W + 3; i++) k.push((await t.send("join", { ...JOIN, email: `h${i}@example.com` })).token);
   assert.equal((await ask(k[0], { pack: "constructor" })).status, 400); assert.ok((await ask(k[0], { link: "javascript:alert(1)" })).ok); assert.equal((await ask(k[0])).status, 409);
   let one = (await all()).find(s => s.email === "h0@example.com"); assert.equal(one.helpstatus, "new"); assert.equal(JSON.parse(one.help).u, ""); assert.equal((await t.send("plan", { token: k[0] })).help.pack, "ready");
@@ -102,6 +102,8 @@ test("paid packages: only for joined students, one at a time, limited each week,
   await t.send("set-help", { id: one.id, status: "paid" }, { key: KEY }); assert.equal((await t.send("nohelp", { token: k[0] })).status, 409);
   await t.send("set-help", { id: 2, status: "paid" }, { key: KEY }); assert.equal((await all()).find(s => s.id === 2).helpstatus, "");
   await t.send("join", { ...JOIN, token: k[0], email: "h0@example.com", city: "Delhi" }); one = (await all()).find(s => s.id === one.id); assert.equal(one.helpstatus, "paid"); assert.ok(!("help" in (await t.send("me", { token: k[0] })).me));
+  const age = days => t.env.DB.raw.prepare("UPDATE students SET helped = ? WHERE pack = 'apply'").run(new Date(Date.now() - days * 864e5).toISOString());
+  age(20); assert.match((await ask(k[W + 2], { pack: "apply" })).error, /full/, "4 weeks of work, so one student at a time"); age(29); assert.ok((await ask(k[W + 2], { pack: "apply" })).ok);
   await t.send("leave", { token: k[0] }); assert.ok(!(await all()).some(s => s.id === one.id));
 });
 test("AI messages are written only for students who paid", async () => {
