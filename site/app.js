@@ -4,6 +4,7 @@ import { candidates, daysTo, score as base } from "./match.js";
 import { flags } from "./scam.js";
 import { fit, LABEL } from "./fit.js";
 import { joined, remember, trial } from "./send.js";
+import { calm, mine, shine, still, street } from "./motion.js";
 import { PROGRAMMES } from "./programmes.js";
 
 const $ = id => document.getElementById(id);
@@ -102,7 +103,7 @@ const chip = v => `<span class="chip ${v === "open" ? "" : v}">${LABEL[v]}</span
 function card(r, pick, own) { // pick: { why } when this card is one of the AI picks
   const kept = state.tracked.some(t => t.id === r.id), f = !r.pitch && fit(r, state.me), isNew = (r.s === "darwaza" && !own ? `<span class="chip new">Apply here</span>` : "") + (fresh.has(r.id) ? `<span class="chip new">New</span>` : "");
   const line = r.pitch ? { t: "Beginners welcome", q: r.q } : f.why[0];
-  return `<li>${pick || isNew ? `<p class="chips">${pick ? chip(f.v) : ""}${isNew}</p>` : ""}<div class="ttl"><span class="dr" data-f="${esc(r.f)}" aria-hidden="true"></span><h3>${esc(r.t)}</h3></div><p class="soft">${esc(r.c)} · ${esc(placeOf(r))}${r.r ? " · Remote" : ""}</p>
+  return `<li data-f="${esc(r.f)}">${pick || isNew ? `<p class="chips">${pick ? chip(f.v) : ""}${isNew}</p>` : ""}<div class="ttl"><span class="dr" data-f="${esc(r.f)}" aria-hidden="true"></span><h3>${esc(r.t)}</h3></div><p class="soft">${esc(r.c)} · ${esc(placeOf(r))}${r.r ? " · Remote" : ""}</p>
   ${r.pitch ? "" : payRow(r) + dateRow(r)}
   ${pick?.why ? `<p class="why"><b>${pick.own ? "Why it fits:" : "Why AI picked this:"}</b> ${esc(pick.why)}</p>${f.v === "open" ? "" : say({ t: line.t })}` : `<div class="clip">${say(line)}</div>`}
   <div class="acts"><button class="${pick || own ? "go" : ""}" data-role="${esc(r.id)}">${r.pitch ? "Write a message" : f.v === "no" ? "See why" : own && state.tracked.some(t => t.id === r.id && t.token) ? "You applied" : "See details and apply"}</button>${member() ? `<button data-save="${esc(r.id)}" ${kept ? "disabled" : ""}>${kept ? "Saved" : "Save"}</button>` : ""}${pick ? `<button class="link" data-nope="${esc(r.id)}" aria-expanded="false">Not for me</button>` : ""}</div></li>`;
@@ -128,15 +129,20 @@ function draw() {
 
 /* ---------- visitors: a street of doors and a small taste ---------- */
 const DOORS = ["Software", "Marketing", "Design", "Data & AI", "Finance", "People & HR", "Operations", "Core engineering & science", "Sales"], NICK = { "Core engineering & science": "Engineering" };
+let walking;
+const stillLabel = () => $("still").textContent = calm() ? "Play motion" : "Pause motion";
+$("still").onclick = () => { still(!calm()); stillLabel(); walking?.(); };
 function drawVisitor() {
   const n = f => roles.filter(r => r.f === f).length, ug = { level: "ug", exp: "0", home: "india" };
-  $("street").innerHTML = DOORS.map(f => `<li><a class="door" data-f="${esc(f)}" href="join.html?field=${encodeURIComponent(f)}"><span class="arch"><span>${loaded ? n(f) : ""}</span></span>${esc(NICK[f] || f)}</a></li>`).join("");
-  if (!loaded) return; setTimeout(() => $("street").classList.remove("shut"), 250);
+  if (!$("street").children.length) $("street").innerHTML = DOORS.map((f, i) => `<li><a class="door" style="--i:${i}" data-f="${esc(f)}" href="join.html?field=${encodeURIComponent(f)}"><span class="arch"><span></span></span><b>${esc(NICK[f] || f)}</b></a></li>`).join("");
+  if (!loaded) return; $("street").querySelectorAll(".arch>span").forEach((s, i) => s.textContent = n(DOORS[i])); $("street").classList.remove("shut"); if (!walking) walking = street($("street"), $("aura"));
   const paid = roles.filter(r => r.x?.pay?.amt && fit(r, ug).v === "open").sort((a, b) => base(b, ug, localDay()) - base(a, ug, localDay())), list = roles.filter(r => r.s === "darwaza").slice(0, 2);
   for (const r of paid) if (list.length < 3 && !list.some(l => l.c === r.c || l.f === r.f)) list.push(r);
+  if ($("ticker").hidden) { const seen = new Set(), run = paid.filter(r => !seen.has(r.c) && seen.add(r.c)).slice(0, 16).map(r => `<li data-f="${esc(r.f)}">${esc(r.t.slice(0, 44))} <small>${esc(payOf(r))}</small></li>`).join(""); $("ticker").querySelector("ul").innerHTML = run + run; $("ticker").hidden = !run; stillLabel(); }
   $("taste").innerHTML = list.map(r => card(r)).join(""); $("locked-t").textContent = `${(roles.length - list.length).toLocaleString("en-IN")} more behind the door`;
 }
 
+const HUES = ["#ff8748", "#6aa5ff", "#ffd23f", "#b08aff", "#3ddf98", "#ff6f7d", "#5ad6ff", "#b8f23c", "#dd9bff", "#2fd8c4"], hue = r => HUES[parseInt(String(r.id).replace(/\W/g, "").slice(-4), 36) % HUES.length];
 /* ---------- members: swipe through the best matches ---------- */
 let deck = [];
 const payFirst = l => { const top = l.slice(0, 60), paid = r => !!r.x?.pay?.amt; return [...top.filter(paid), ...top.filter(r => !paid(r)), ...l.slice(60)]; };   // among the best matches, posts that say what they pay come first
@@ -146,22 +152,24 @@ function drawDeck(g) {
   $("lead").textContent = g.open.length ? "Swipe right to save, left to skip. These posts say students like you can apply." : "Nothing fits these choices today. Try another field or place below.";
   deck = nextUp(g); const top = deck.slice(0, 3), ids = top.map(r => r.id).join(); $("swb").hidden = !top.length;
   if ($("deck").dataset.ids === ids && ids) return; $("deck").dataset.ids = ids;
-  $("deck").innerHTML = top.reverse().map((r, i) => { const last = i === top.length - 1, f = fit(r, state.me), n = r.e ? daysTo(r.e, localDay()) : 99; return `<article class="sw" data-f="${esc(r.f)}" ${last ? "" : "aria-hidden=\"true\" inert"}><span class="stamp" aria-hidden="true"></span><p><span class="pill">${r.s === "darwaza" ? "Hiring on Darwaza" : esc(NICK[r.f] || r.f)}</span> ${n <= 3 ? `<span class="pill">${n < 1 ? "Closes today" : n === 1 ? "Closes tomorrow" : `Closes in ${n} days`}</span>` : ""}</p><h2>${esc(r.t)}</h2><p>${esc(r.c)}<br>${esc(placeOf(r))}${r.r ? ", remote" : ""}</p>${r.x?.work?.[0] ? `<p class="does">${esc(r.x.work[0])}</p>` : ""}<p class="money">${esc(payOf(r) || "Pay not given")}</p><p>${esc([r.x?.duration?.v, f.why[0]?.t].filter(Boolean).join(" · "))}</p><button class="go" data-role="${esc(r.id)}">See details and apply</button></article>`; }).join("")
+  $("deck").innerHTML = top.reverse().map((r, i) => { const last = i === top.length - 1, f = fit(r, state.me), n = r.e ? daysTo(r.e, localDay()) : 99; return `<article class="sw" style="--f:${hue(r)}" data-f="${esc(r.f)}" ${last ? "" : "aria-hidden=\"true\" inert"}><span class="stamp" aria-hidden="true"></span><p><span class="pill">${r.s === "darwaza" ? "Hiring on Darwaza" : esc(NICK[r.f] || r.f)}</span> ${n <= 3 ? `<span class="pill">${n < 1 ? "Closes today" : n === 1 ? "Closes tomorrow" : `Closes in ${n} days`}</span>` : ""}</p><h2>${esc(r.t)}</h2><p>${esc(r.c)}<br>${esc(placeOf(r))}${r.r ? ", remote" : ""}</p>${r.x?.work?.[0] ? `<p class="does">${esc(r.x.work[0])}</p>` : ""}<p class="money">${esc(payOf(r) || "Pay not given")}</p><p>${esc([r.x?.duration?.v, f.why[0]?.t].filter(Boolean).join(" · "))}</p><button class="go" data-role="${esc(r.id)}">See details and apply</button></article>`; }).join("")
     || `<div class="none"><h2>You've seen them all</h2><p>New internships arrive every morning.</p>${state.skip.length ? `<button class="go" id="again">Show the ones I skipped</button>` : ""}</div>`;
+  $("deck").querySelectorAll(".sw").forEach(c => { const over = () => c.scrollHeight > c.clientHeight + 1; if (over()) c.querySelector(".does")?.remove(); if (over()) c.classList.add("long"); }); // the title matters more than the extra lines
+  requestAnimationFrame(() => shine($("aura2"), $("deck"), deck[0] && hue(deck[0])));
 }
 let flying = false;
 function swipe(right) {
-  const r = deck[0], el = $("deck").querySelector(".sw:last-child"); if (!r || !el || flying) return; flying = true;
+  const r = deck[0], el = $("deck").querySelector(".sw:last-child"); if (!r || !el || flying) return; flying = true; if (!calm() && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(12);
   const s = el.querySelector(".stamp"); s.textContent = right ? "Saved" : "Skipped"; s.style.opacity = 1; el.classList.remove("drag"); el.style.transform = `translateX(${right ? 130 : -130}%) rotate(${right ? 16 : -16}deg)`; el.style.opacity = 0;
   setTimeout(() => { flying = false;
     if (right) { track(r, "Saved"); toast("Saved to Applications"); }
-    else { state.skip = [...state.skip, r.id].slice(-800); save(); draw(); toast("Skipped", () => { state.skip = state.skip.filter(i => i !== r.id); save(); draw(); }); } }, matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 230);
+    else { state.skip = [...state.skip, r.id].slice(-800); save(); draw(); toast("Skipped", () => { state.skip = state.skip.filter(i => i !== r.id); save(); draw(); }); } }, calm() ? 0 : 230);
 }
 $("skip").onclick = () => swipe(false); $("keep").onclick = () => swipe(true);
 { let x0, y0, el, dx = 0; const box = $("deck");
   box.addEventListener("click", e => { if (e.target.id === "again") { state.skip = []; save(); draw(); } });
   box.addEventListener("pointerdown", e => { el = e.target.closest(".sw:last-child"); if (!el || flying || e.target.closest("button")) return el = null; x0 = e.clientX; y0 = e.clientY; dx = 0; el.setPointerCapture(e.pointerId); el.classList.add("drag"); });
-  box.addEventListener("pointermove", e => { if (!el) return; dx = e.clientX - x0; el.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`; const s = el.querySelector(".stamp"); s.textContent = dx > 0 ? "Save" : "Skip"; s.style.opacity = Math.min(1, Math.abs(dx) / 90); });
+  box.addEventListener("pointermove", e => { if (!el) return; dx = e.clientX - x0; el.style.transform = `translate(${dx}px,${Math.abs(dx) / -14}px) rotate(${dx / 16}deg)`; const s = el.querySelector(".stamp"); s.textContent = dx > 0 ? "Save" : "Skip"; s.style.opacity = Math.min(1, Math.abs(dx) / 90); });
   const end = e => { if (!el) return; const was = el; el = null; was.classList.remove("drag"); if (e.type === "pointerup" && Math.abs(dx) > 90) return swipe(dx > 0); was.style.transform = ""; was.querySelector(".stamp").style.opacity = 0; };
   box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end); }
 
@@ -378,8 +386,9 @@ function drawJoin() {
   $("join-top").textContent = j ? "My details" : "Join free"; $("join-top").hidden = !!claudeAI;
   if (j?.form && (j.at || 1) !== state.synced) { // the details they joined with decide what they see
     const f = j.form, from = { name: f.name, grad: f.grad, field: f.field, level: f.level, where: f.place === "gulf" ? PLACES[0] : f.place ? "India" : "", skills: f.skills, course: [f.course, f.college].filter(Boolean).join(", ") }; for (const k in from) if (from[k]) $(k).value = state.me[k] = from[k]; state.synced = j.at || 1; save(); }
-  if (!member() && !loaded) drawVisitor();
+  mine(j ? j.form?.field || state.me.field : ""); if (!member() && !loaded) drawVisitor();
 }
+addEventListener("resize", () => member() && shine($("aura2"), $("deck"), deck[0] && hue(deck[0])));
 drawJoin(); addEventListener("pageshow", e => { if (e.persisted) drawJoin(); });
 addEventListener("hashchange", route); route(); drawTracked();
 addEventListener("claude:export", e => { const g = groups(); e.detail.setRows("#results", ["open", "ask", "no"].flatMap(k => g[k].map(r => ({ Verdict: LABEL[k], Role: r.t, Company: r.c, Place: placeOf(r), Why: fit(r, state.me).why.map(w => w.t).join("; "), Link: r.u })))); });
