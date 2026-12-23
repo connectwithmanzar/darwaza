@@ -62,7 +62,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     // ----- only for whoever runs Darwaza -----
-    const tries = slot("key", ip); if ((env.ADMIN_KEY || "").length < 12) return reply({ error: "Set ADMIN_KEY in Cloudflare first, with at least 12 characters." }, 503);
+    const tries = slot("key", ip); if ((env.ADMIN_KEY || "").length < 12) return reply({ error: "This version can't see a password of 12 or more characters. Check ADMIN_KEY in Cloudflare, then upload the site again, because a new password only works after an upload." }, 503);
     if (await count(tries) >= 10) return reply({ error: "Too many wrong passwords. Please wait an hour." }, 429);
     if (!same(await hash(request.headers.get("X-Admin-Key") || ""), await hash(env.ADMIN_KEY))) { await add(tries); return reply({ error: "Wrong password." }, 401); }
     const id = +d.id || 0;
