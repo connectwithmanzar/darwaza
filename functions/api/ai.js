@@ -4,7 +4,9 @@ import { TASKS, USABLE, parse } from "../../site/prompts.js";
 const reply = (body, status = 200, more = {}) => Response.json(body, { status, headers: { "Cache-Control": "no-store", ...more } });
 const PER_HOUR = 40;   // a whole campus can share one address, so this is not per student
 // The small model costs far less of the free allowance. Choosing internships needs better judgement, so the strong model goes first there.
-const SMALL = ["@cf/meta/llama-3.1-8b-instruct-fp8-fast", {}], STRONG = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", { response_format: { type: "json_object" } }];
+const SMALL = ["@cf/meta/llama-3.1-8b-instruct-fp8-fast", {}], STRONG = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", {}];
+// No JSON mode: Cloudflare says it can refuse a request outright ("JSON Mode couldn't be met"), and our own reader copes with untidy replies.
+const reason = m => /json/i.test(m) ? "json" : /neuron|quota|allocation|limit/i.test(m) ? "limit" : /time/i.test(m) ? "timeout" : /capacity/i.test(m) ? "busy" : "error";
 
 export async function onRequestPost({ request, env }) {
   if (request.headers.get("Origin") !== new URL(request.url).origin) return reply({ error: "forbidden" }, 403);
@@ -21,16 +23,17 @@ export async function onRequestPost({ request, env }) {
   if (used >= PER_HOUR) return reply({ error: "slow_down" }, 429);
   await caches.default.put(key, new Response(String(used + 1), { headers: { "Cache-Control": "max-age=3600" } }));
 
+  const missed = [];   // which models failed and roughly why, for the AI check page
   const messages = [{ role: "user", content: TASKS[body.task](body.data) }];
   for (const [model, extra] of body.task === "picks" ? [STRONG, SMALL] : [SMALL, STRONG]) {
     let out;
     try { out = await env.AI.run(model, { messages, max_tokens: 1100, temperature: body.task === "picks" ? 0.1 : 0.4, ...extra }); }
-    catch (e) { console.error("ai call failed", body.task, model, e?.message); continue; }
+    catch (e) { console.error("ai call failed", body.task, model, e?.message); missed.push(reason(String(e?.message))); continue; }
     try {
       const r = out.response ?? out.choices?.[0]?.message?.content, got = typeof r === "object" && r ? r : parse(String(r));
-      if (USABLE[body.task](got)) return reply(got, 200, { "X-AI-Model": model });
+      if (USABLE[body.task](got)) return reply(got, 200, { "X-AI-Model": model, "X-AI-Missed": missed.join(",") });
     } catch {}
-    console.error("ai reply unusable", body.task, model);   // never logs the reply, it can hold student data
+    console.error("ai reply unusable", body.task, model);; missed.push("unreadable");   // never logs the reply, it can hold student data
   }
   return reply({ error: "ai_unavailable" }, 503);
 }

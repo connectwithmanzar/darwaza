@@ -11,12 +11,14 @@ const student = s => `Name: ${cut(s?.name, 80)}\n${about(s)}`;
 export const TASKS = {
   picks: d => `${RULES}
 Pick the 5 internships below that suit this student best, best first. Pick 5 different ones, or all of them if there are fewer. First compare what the intern would do, and the role title, with their field, course and skills, and leave out roles where the work is different, even if the field label matches. Then prefer "Open to you" over "Ask first", and stated pay over none. Do not favour famous names. Avoid roles like the ones they turned down.
-"why" is one sentence under 25 words, written to the student as "you". Use only words and facts written below: one thing the student told us and one thing in that listing. If they gave no skills or course, do not claim they have any. Never guess what the company does. Do not mention ids.
+"why" is one full sentence of 12 to 28 words, written to the student as "you". It says what they would do there, taken from "what the intern would do", and links it to something the student told us. If they gave no skills or course, only say what they would do. If the work is not described, name a skill the post asks for.
+Do not write about applying, visas, pay or place: the student already sees those. Do not say a role is in a different field; leave that role out instead. Never claim a skill, course or experience they did not give. Never guess what the company does. Do not mention ids.
+Too short: "you know Python". Good shape: "You'd [task from the post], which uses the [skill or course they gave] you already have."
 <data>${about(d.student)}
 Turned down before: ${cut(d.nope, 600) || "nothing"}
 Internships, one per line: id | role | what the intern would do | company | place | whether they can apply | why | skills in the post | pay | last date
 ${(Array.isArray(d.options) ? d.options : []).slice(0, 12).map(o => `${cut(o.id, 8)} | ${cut(o.text, 800)}`).join("\n")}</data>
-JSON: {"picks":[{"id":"o0","why":"..."}]}`,
+JSON: {"picks":[{"id":"o0","why":"one full sentence"}]}`,
 
   kit: d => `${RULES}
 Prepare the student to approach this company.

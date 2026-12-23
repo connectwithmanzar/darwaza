@@ -25,6 +25,14 @@ export function honestWhy(why, me, r, extra = "") {
   if (!(+me.exp > 0) && !/\b(experience|worked|intern)/i.test(me.about || "") && /\byour (\w+ ){0,2}experience\b/i.test(why)) return false;
   const seen = new Set(numbers(known)); return numbers(why).every(n => seen.has(n));
 }
+// Honest is not enough: "you know Python" helps nobody. A useful reason is a full sentence that names something in the work itself, and never argues against its own pick.
+const stem = s => new Set((s.toLowerCase().match(/[a-z+#]{4,}/g) || []).filter(w => !COMMON.has(w)).map(w => w.slice(0, 6)));
+const COMMON = new Set("this that with your you're will would have from into role post work working intern interns internship internships student students program programme company team paid month months apply applying open india gulf dubai help support assist assisting need needs want wants using skills skill experience about their they them which where also good great learn based level field".split(" "));
+export function usefulWhy(why, r) {
+  if (why.trim().split(/\s+/).length < 8 || /\b(different (field|kind|area)|not (a )?(match|relevant|related|your)|does ?n[o']t (match|fit|suit)|unrelated|outside your|although|however)\b/i.test(why)) return false;
+  const work = r.x?.work?.length || r.x?.skills?.length ? [...(r.x.work || []), ...(r.x.skills || [])].join(", ") : r.t, has = stem(work), said = stem(why), short = (r.x?.skills || []).some(s => names(why, s.toLowerCase()));
+  return short || [...said].some(w => has.has(w) && !stem(`${r.c}, ${placeOf(r)}`).has(w));
+}
 // The reason we write ourselves when the AI's is missing or was dropped. Every word comes from the post or the student.
 export function ownWhy(r, me) {
   const text = roleText(r), hit = (me.skills || "").split(/[,;\n]+/).map(w => w.trim()).filter(w => w && hasSkill(text, w.toLowerCase())).slice(0, 3);
@@ -76,7 +84,7 @@ export function readPicks(res, options, me, request, want = 5) { // own: true me
   for (const p of res.picks || []) {
     const i = pickNumber(p?.id), r = options[i]; if (!r || got.some(g => g.id === r.id)) continue;
     const why = typeof p.why === "string" ? p.why.trim() : "";
-    got.push(honestWhy(why, me, r, request.options[i].text) ? { id: r.id, ai: true, why } : { id: r.id, ai: true, own: true, why: ownWhy(r, me) });
+    got.push(honestWhy(why, me, r, request.options[i].text) && usefulWhy(why, r) ? { id: r.id, ai: true, why } : { id: r.id, ai: true, own: true, why: ownWhy(r, me) });
   }
   return got.slice(0, want);
 }

@@ -1,5 +1,5 @@
 import assert from "node:assert"; import test from "node:test";
-import { flags } from "../site/scam.js"; import { fit } from "../site/fit.js"; import { TASKS, parse, pickNumber } from "../site/prompts.js"; import { candidates, hasSkill } from "../site/match.js"; import { doubts, honestWhy, ownWhy, pickRequest, readPicks, taste } from "../site/brain.js"; import { STUDENTS } from "../site/students.js"; import fs from "node:fs"; import { onRequestPost } from "../functions/api/ai.js";
+import { flags } from "../site/scam.js"; import { fit } from "../site/fit.js"; import { TASKS, parse, pickNumber } from "../site/prompts.js"; import { candidates, hasSkill } from "../site/match.js"; import { doubts, honestWhy, ownWhy, pickRequest, readPicks, taste, usefulWhy } from "../site/brain.js"; import { STUDENTS } from "../site/students.js"; import fs from "node:fs"; import { onRequestPost } from "../functions/api/ai.js";
 test("scam rules", () => {
   assert.ok(flags("Congratulations! Pay a refundable security deposit of Rs 2000 by UPI within 24 hours. hr.google@gmail.com").length >= 4);
   assert.ok(flags("Come to Dubai on a visit visa, we will convert it").length);
@@ -48,6 +48,7 @@ test("server function", async () => {
 
 test("messy AI replies", async () => {
   const order = []; await call({ task: "picks", data: {} }, { ip: "o", run: async m => { order.push(m); return { response: '{"picks":[{"id":"o1","why":"x"}]}' }; } }); assert.match(order[0], /70b/); assert.equal(order.length, 1);
+  let n = 0; const fell = await call({ task: "picks", data: {} }, { ip: "f", run: async () => { if (!n++) throw new Error("JSON Mode couldn't be met"); return { response: '{"picks":[{"id":"o1","why":"x"}]}' }; } }); assert.equal(fell.headers.get("X-AI-Missed"), "json"); assert.match(fell.headers.get("X-AI-Model"), /8b/);
   const live = '{\n  "picks": [\n    {\n      "id": "o1",\n      "why": "You know \\"SQL\\", they use it."\n    },\n    {\n      "id": "option o12",\n      "why": "Open to beginners."\n    ]\n}';
   assert.throws(() => JSON.parse(live)); assert.deepEqual(parse(live).picks.map(p => [pickNumber(p.id), p.why]), [[1, 'You know "SQL", they use it.'], [12, "Open to beginners."]]);
   assert.equal(parse('{"message":"Hi,\n\nI am Asha","a":[1,],}').message, "Hi,\n\nI am Asha"); assert.equal(pickNumber("none"), -1);
@@ -105,4 +106,13 @@ test("made-up students get a sensible shortlist from the live list", () => {
     assert.ok(JSON.stringify({ task: "picks", data: pickRequest(list, { ...s.me, about: "x".repeat(9000) }, s.nope) }).length < 19000);
     if (process.env.SHOW) console.log("\n" + s.say + "\n" + list.map(r => `  ${r.t.slice(0, 60)} | ${r.n} | ${(r.x.work || ["-"])[0].slice(0, 80)}`).join("\n"));
   }
+});
+
+test("AI reasons must help, not just be true (from a real run on 23 December 2026)", () => {
+  const R = (t, c, city, n, x) => ({ ...ROLE, t, c, city, n, x }), py = R("Python Development Internship", "IntelleQAcademy", "", "India", { work: ["Assist in the development and maintenance of Python-based applications"], skills: ["Python"] });
+  const weld = R("Welding Engineer Intern", "FMC Technologies", "Dammam", "Saudi Arabia", { work: ["Develops and ensures implementation of Manufacturing activities on a given project"] }), gd = R("Graphic Design Internship", "SlashWell", "", "India", { work: ["Create social media posts, flyers and banners"], skills: ["Figma"] });
+  const wea = R("Weatherford UAE 2027 Winter Engineering Operations Internship Program", "Weatherford", "Abu Dhabi", "UAE", { work: ["Contribute to real-world projects that drive safe, efficient, and sustainable energy"] });
+  for (const [w, r] of [["you know Python", py], ["You want to work in core engineering & science, but this role is in a different field.", weld], ["You want to work in the Gulf, and this internship is in Abu Dhabi, UAE.", wea], ["You can apply for this paid Graphic Design Internship at SlashWell in India.", gd]]) assert.ok(!usefulWhy(w, r), w);
+  for (const [w, r] of [["You'd help build and maintain Python applications, which uses the Python you already have.", py], ["You'd make social media posts, flyers and banners, a good use of your Canva skills.", gd], ["You'd work on manufacturing tasks for a live project, close to your mechanical course.", weld]]) assert.ok(usefulWhy(w, r), w);
+  const pay = amt => ({ ...ROLE, id: amt, c: amt, x: { ...ROLE.x, pay: { v: "paid", amt } } }), ids = candidates([pay("₹1,000–2,000 a month"), pay("₹10,000–15,000 a month")], { field: "Data & AI" }, { today: "2026-12-22" }).map(r => r.id); assert.match(ids[0], /15,000/);
 });

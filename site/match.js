@@ -7,10 +7,11 @@ export function hasSkill(text, w) { // whole words only: "AI" must not match "tr
   return cache.get(w).test(text);
 }
 export const daysTo = (d, today) => Math.round((Date.parse(d) - Date.parse(today)) / 864e5);
+const token = amt => { const n = /a month/.test(amt || "") && (amt.replace(/,/g, "").match(/\d+/g) || []).map(Number); return !!n && Math.max(...n) < 4000; }; // "₹1,000–2,000 a month"
 export function score(r, me, today) {
   const has = `${r.t}, ${(r.x?.skills || []).join(", ")}`;
   const work = (r.x?.work || []).join(", "), mine = words(me.skills);
-  return mine.filter(w => hasSkill(has, w)).length * 5 + mine.filter(w => !hasSkill(has, w) && hasSkill(work, w)).length * 3 + (r.x?.pay?.v === "paid" ? 2 : 0) - ((r.x?.skills || []).includes("Arabic") && !hasSkill(me.skills || "", "arabic") ? 6 : 0) - Math.max(0, daysTo(today, r.d)) / 20;
+  return mine.filter(w => hasSkill(has, w)).length * 5 + mine.filter(w => !hasSkill(has, w) && hasSkill(work, w)).length * 3 + (r.x?.pay?.v === "paid" ? (token(r.x.pay.amt) ? 0 : 2) : 0) - ((r.x?.skills || []).includes("Arabic") && !hasSkill(me.skills || "", "arabic") ? 6 : 0) - Math.max(0, daysTo(today, r.d)) / 20;
 }
 export function candidates(roles, me, { skip = new Set(), today, max = 12, taste = () => 0 }) {
   const any = !me.field || me.field === "Any field", ambassador = me.field === "Campus ambassador";
