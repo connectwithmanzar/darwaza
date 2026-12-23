@@ -47,6 +47,7 @@ test("server function", async () => {
 });
 
 test("messy AI replies", async () => {
+  const order = []; await call({ task: "picks", data: {} }, { ip: "o", run: async m => { order.push(m); return { response: '{"picks":[{"id":"o1","why":"x"}]}' }; } }); assert.match(order[0], /70b/); assert.equal(order.length, 1);
   const live = '{\n  "picks": [\n    {\n      "id": "o1",\n      "why": "You know \\"SQL\\", they use it."\n    },\n    {\n      "id": "option o12",\n      "why": "Open to beginners."\n    ]\n}';
   assert.throws(() => JSON.parse(live)); assert.deepEqual(parse(live).picks.map(p => [pickNumber(p.id), p.why]), [[1, 'You know "SQL", they use it.'], [12, "Open to beginners."]]);
   assert.equal(parse('{"message":"Hi,\n\nI am Asha","a":[1,],}').message, "Hi,\n\nI am Asha"); assert.equal(pickNumber("none"), -1);
@@ -66,7 +67,9 @@ test("which internships the AI may choose from", () => {
   assert.equal(run([...five, P("b", { c: "Cop1" })]).length, 5); assert.equal(run([P("a", { c: "Same" }), P("b", { c: "Same", e: "", d: "2026-09-01" }), P("late", { e: today })]).length, 2);
   assert.ok(!run(five, {}, { skip: new Set(["p1", "p2"]) }).some(id => ["p1", "p2"].includes(id)));
   assert.equal(run([...five, P("sql", { x: { skills: ["SQL"] } })], { skills: "SQL" })[0], "sql");
+  const ar = [...five, P("ar", { x: { skills: ["Arabic"], pay: { v: "paid" } } })]; assert.equal(run(ar).at(-1), "ar"); assert.equal(run(ar, { skills: "Arabic" })[0], "ar");
   const many = Array.from({ length: 40 }, (_, i) => P("i" + i)), gulf = Array.from({ length: 12 }, (_, i) => P("g" + i, { n: "UAE" }));
-  assert.equal(run([...many, ...gulf]).filter(id => id[0] === "g").length, 8); assert.equal(run([...many, ...gulf]).length, 25); assert.equal(run([many[0], ...gulf]).length, 13); assert.equal(run(many).length, 25);
+  assert.equal(run([...many, ...gulf]).filter(id => id[0] === "g").length, 4); assert.equal(run([...many, ...gulf]).length, 12); assert.equal(run([many[0], ...gulf]).length, 12); assert.equal(run(many).length, 12);
   assert.equal(run(Array.from({ length: 9 }, (_, i) => P("x" + i)), { field: "Any field" }).length, 5);
+  assert.deepEqual(run([P("a", { n: "Saudi Arabia", t: "IT Trainee (CO-OP)" })]), []); assert.equal(run([...five, P("h1", { c: "Honeywell" }), P("h2", { c: "Honeywell Technologies" })]).length, 6);
 });

@@ -3,8 +3,8 @@
 import { TASKS, USABLE, parse } from "../../site/prompts.js";
 const reply = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const PER_HOUR = 40;   // a whole campus can share one address, so this is not per student
-// The first model is cheap. The second costs far more of the free allowance, so it only runs when the first reply can't be used.
-const MODELS = [["@cf/meta/llama-3.1-8b-instruct-fp8-fast", {}], ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", { response_format: { type: "json_object" } }]];
+// The small model costs far less of the free allowance. Choosing internships needs better judgement, so the strong model goes first there.
+const SMALL = ["@cf/meta/llama-3.1-8b-instruct-fp8-fast", {}], STRONG = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", { response_format: { type: "json_object" } }];
 
 export async function onRequestPost({ request, env }) {
   if (request.headers.get("Origin") !== new URL(request.url).origin) return reply({ error: "forbidden" }, 403);
@@ -22,9 +22,9 @@ export async function onRequestPost({ request, env }) {
   await caches.default.put(key, new Response(String(used + 1), { headers: { "Cache-Control": "max-age=3600" } }));
 
   const messages = [{ role: "user", content: TASKS[body.task](body.data) }];
-  for (const [model, extra] of MODELS) {
+  for (const [model, extra] of body.task === "picks" ? [STRONG, SMALL] : [SMALL, STRONG]) {
     let out;
-    try { out = await env.AI.run(model, { messages, max_tokens: 1100, temperature: 0.4, ...extra }); }
+    try { out = await env.AI.run(model, { messages, max_tokens: 1100, temperature: body.task === "picks" ? 0.1 : 0.4, ...extra }); }
     catch (e) { console.error("ai call failed", body.task, model, e?.message); continue; }
     try {
       const r = out.response ?? out.choices?.[0]?.message?.content, got = typeof r === "object" && r ? r : parse(String(r));

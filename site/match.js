@@ -9,19 +9,21 @@ export function hasSkill(text, w) { // whole words only: "AI" must not match "tr
 export const daysTo = (d, today) => Math.round((Date.parse(d) - Date.parse(today)) / 864e5);
 export function score(r, me, today) {
   const has = `${r.t}, ${(r.x?.skills || []).join(", ")}`;
-  return words(me.skills).filter(w => hasSkill(has, w)).length * 5 + (r.x?.pay?.v === "paid" ? 2 : 0) - Math.max(0, daysTo(today, r.d)) / 20;
+  return words(me.skills).filter(w => hasSkill(has, w)).length * 5 + (r.x?.pay?.v === "paid" ? 2 : 0) - ((r.x?.skills || []).includes("Arabic") && !hasSkill(me.skills || "", "arabic") ? 6 : 0) - Math.max(0, daysTo(today, r.d)) / 20;
 }
-export function candidates(roles, me, { skip = new Set(), today, max = 25 }) {
+export function candidates(roles, me, { skip = new Set(), today, max = 12 }) {
   const any = !me.field || me.field === "Any field", ambassador = me.field === "Campus ambassador";
-  const ok = roles.filter(r => !skip.has(r.id) && r.x?.pay?.v !== "commission" && (ambassador || !r.x?.promo) && (!r.e || r.e > today))
+  const coop = r => r.n === "Saudi Arabia" && (me.home || "india") === "india" && /co-?op|cooperative/i.test(r.t); // for students at Saudi universities
+  const key = r => { const w = r.c.toLowerCase().split(/\s+/); return w[0].length > 6 ? w[0] : w.join(" "); }; // "Honeywell" and "Honeywell Technologies" are one employer
+  const ok = roles.filter(r => !coop(r) && !skip.has(r.id) && r.x?.pay?.v !== "commission" && (ambassador || !r.x?.promo) && (!r.e || r.e > today))
     .map(r => ({ r, v: fit(r, me).v })).filter(o => o.v !== "no")
     .map(o => ({ ...o, s: score(o.r, me, today) + (o.v === "open" ? 3 : 0) })).sort((a, b) => b.s - a.s);
   const employers = new Set(), fields = {}, best = ok.filter(({ r }) => { // recent, not unpaid, one per employer, and no field takes over
-    if (r.x?.pay?.v === "unpaid" || (!r.e && daysTo(today, r.d) > 45) || employers.has(r.c) || (any && (fields[r.f] || 0) >= 5)) return false;
-    employers.add(r.c); fields[r.f] = (fields[r.f] || 0) + 1; return true;
+    if (r.x?.pay?.v === "unpaid" || (!r.e && daysTo(today, r.d) > 45) || employers.has(key(r)) || (any && (fields[r.f] || 0) >= 3)) return false;
+    employers.add(key(r)); fields[r.f] = (fields[r.f] || 0) + 1; return true;
   });
   if (best.length < 5) best.push(...ok.filter(o => !best.includes(o)).slice(0, 5 - best.length)); // little to choose from: relax those rules
   // Gulf posts are nearly always "ask first" for students in India, so they get their own places on a mixed list.
-  const gulf = best.filter(o => o.r.n !== "India"), india = best.filter(o => o.r.n === "India"), g = Math.max(max - india.length, Math.min(8, gulf.length));
+  const gulf = best.filter(o => o.r.n !== "India"), india = best.filter(o => o.r.n === "India"), g = Math.max(max - india.length, Math.min(4, gulf.length));
   return [...india.slice(0, max - Math.min(g, gulf.length)), ...gulf.slice(0, g)].sort((a, b) => b.s - a.s).map(o => o.r);
 }

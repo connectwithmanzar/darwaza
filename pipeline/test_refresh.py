@@ -53,7 +53,9 @@ class Listing(unittest.TestCase):
     def test_row(self):
         self.assertIsNone(row("s", "X", "Intern", "Dubai", "javascript:1", D)); self.assertEqual(len(dedupe([row("s", "X", "HR Intern", "Dubai", f"https://x/{i}", D) for i in range(3)])), 1)
         self.assertEqual(field("HR Intern"), "People & HR"); self.assertEqual(field("SDE I Intern, Amazon University Talent Acquisition"), "Software")
-        self.assertEqual(field("2027 Financial Analyst Intern"), "Finance"); self.assertEqual(field("Data Center Technician - 2027 Internship"), "Core engineering & science")
+        self.assertEqual(field("2027 Financial Analyst Intern"), "Finance")
+        for t, f in {"Maintenance Engineering & Services Intern": "Core engineering & science", "Welding Engineer Intern": "Core engineering & science", "Market Research Internship": "Marketing", "Python Developer Internship": "Software", "Software Engineer Intern": "Software", "Database Reliability Engineer Intern": "Software", "AI Engineer Internship": "Data & AI", "Data Analyst Internship": "Data & AI", "Machine Learning Engineer Internship": "Data & AI", "CA Industrial Trainee": "Finance", "Sales Internship": "Sales", "Security Researcher - Intern": "Software"}.items(): self.assertEqual(field(t), f, t)
+        self.assertEqual(field("Business Analyst Intern"), "Data & AI"); self.assertEqual(field("Data Center Technician - 2027 Internship"), "Core engineering & science")
 
 class Sources(unittest.TestCase):
     def unstop(self, **k):

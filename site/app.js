@@ -131,7 +131,7 @@ function left() { const skip = new Set([...(state.picks?.list || []).map(p => p.
 async function pickFive(more) {
   if (picking) return;
   if (!more) { state.picks = null; }
-  const options = left()(25), want = Math.min(5, options.length), key = profileKey();
+  const options = left()(12), want = Math.min(5, options.length), key = profileKey();
   if (!want) { save(); drawPicks(); return; }
   $("toast").hidden = true; picking = true; if (location.hash !== "#picks") location.hash = "picks"; drawPicks({ loading: options.length, more });
   let got = [], error = "";

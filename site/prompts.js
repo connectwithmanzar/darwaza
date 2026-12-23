@@ -10,8 +10,8 @@ const student = s => `Name: ${cut(s?.name, 80)}\n${about(s)}`;
 
 export const TASKS = {
   picks: d => `${RULES}
-Pick the 5 internships below that suit this student best, best first. Pick 5 different ones, or all of them if there are fewer. Match the work to their field, course and skills. Prefer realistic over famous.
-"why" is one sentence under 25 words, written to the student as "you". Name one thing the student told us and one thing in the listing. If they told us little, say only what is in the listing. Do not mention ids.
+Pick the 5 internships below that suit this student best, best first. Pick 5 different ones, or all of them if there are fewer. First compare the actual work in the role title with their field, course and skills, and leave out roles where the work is different, even if the field label matches. Then prefer "Open to you" over "Ask first", and stated pay over none. Do not favour famous names.
+"why" is one sentence under 25 words, written to the student as "you". Use only words and facts written below: one thing the student told us and one thing in that listing. If they gave no skills or course, do not claim they have any. Never guess what the company does. Do not mention ids.
 <data>${about(d.student)}
 Internships, one per line: id | role | company | place | whether they can apply | why | skills in the post | pay | last date
 ${(Array.isArray(d.options) ? d.options : []).slice(0, 25).map(o => `${cut(o.id, 8)} | ${cut(o.text, 420)}`).join("\n")}</data>
