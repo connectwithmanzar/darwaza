@@ -1,4 +1,4 @@
-// Cloudflare Pages Function for internships posted on Darwaza. Needs a D1 database bound as DB and a secret called ADMIN_KEY.
+// Cloudflare Pages Function for internships posted on First Break. Needs a D1 database bound as DB and a secret called ADMIN_KEY.
 // A CV is sent on its own after joining, as plain text to ?cv, so a slow upload can never lose the sign-up.
 // GET lists approved posts. POST {act, ...}: "post", "join", "me", "leave", "apply" and "withdraw", "help" and "nohelp" are public; everything else needs the admin password.
 import { APPLICANT, CV_TEXT, HELP, HELP_A_WEEK, isPdf, JOIN_DAYS, KEEP_DAYS, POST, readHelp, readNote, readPost, readStudent, toRole, todayInIndia, warnings } from "../../site/trial.js";
@@ -57,7 +57,7 @@ async function saveCv(request, DB) { // the secret token from joining proves who
 
 export async function onRequestPost({ request, env }) {
   if (request.headers.get("Origin") !== new URL(request.url).origin) return reply({ error: "This page can't send that." }, 403);
-  if (!env.DB) return reply({ error: "This part of Darwaza isn't set up yet." }, 503);
+  if (!env.DB) return reply({ error: "This part of First Break isn't set up yet." }, 503);
   if (new URL(request.url).searchParams.has("cv")) return saveCv(request, env.DB);
   const raw = await request.text(); if (raw.length > 12000) return reply({ error: "That's too long. Please shorten it." }, 413);
   let b; try { b = JSON.parse(raw); } catch {} if (!b || typeof b !== "object" || typeof b.act !== "string") return reply({ error: "Something was missing. Please try again." }, 400);
@@ -116,7 +116,7 @@ export async function onRequestPost({ request, env }) {
       await DB.batch([DB.prepare("DELETE FROM applicants WHERE token = ?").bind(await hash(String(d.token || ""))), DB.prepare(NO_ORPHANS)]); return reply({ ok: true });
     }
 
-    // ----- only for whoever runs Darwaza -----
+    // ----- only for whoever runs First Break -----
     const tries = slot("key", ip); if ((env.ADMIN_KEY || "").length < 12) return reply({ error: "This version can't see a password of 12 or more characters. Check ADMIN_KEY in Cloudflare, then upload the site again, because a new password only works after an upload." }, 503);
     if (await count(tries) >= 10) return reply({ error: "Too many wrong passwords. Please wait an hour." }, 429);
     if (!same(await hash(request.headers.get("X-Admin-Key") || ""), await hash(env.ADMIN_KEY))) { await add(tries); return reply({ error: "Wrong password." }, 401); }

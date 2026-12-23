@@ -1,4 +1,4 @@
-// Internships companies post on Darwaza itself, and the students who apply. These checks run on the server; the pages share the lists.
+// Internships companies post on First Break itself, and the students who apply. These checks run on the server; the pages share the lists.
 import { flags } from "./scam.js";
 export const FIELDS = ["Software", "Data & AI", "Marketing", "Finance", "Design", "People & HR", "Sales", "Operations", "Product", "Core engineering & science", "Hospitality", "Law & policy"];
 export const APPLICANT = { new: "New", introduced: "Introduced", interview: "Interview", selected: "Selected", declined: "Not selected" };

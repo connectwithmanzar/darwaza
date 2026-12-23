@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet"><link rel="stylesheet" href="trial.css">
-<title>Darwaza manager</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"></head><body>
-<header><a class="logo" href="./" aria-label="Darwaza home"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="10" fill="#111"/><path d="M13 39V21a11 11 0 0 1 22 0v18Z" fill="#ffb700"/><path class="leaf" d="M13 39V21a11 11 0 0 1 11-11v29Z" fill="#fff"/><circle cx="21" cy="26" r="1.500" fill="#111"/></svg>Darwaza</a></header><main>
+<title>First Break manager</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"></head><body>
+<header><a class="logo" href="./" aria-label="First Break home"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="10" fill="#111"/><path d="M13 39V21a11 11 0 0 1 22 0v18Z" fill="#ffb700"/><path class="leaf" d="M13 39V21a11 11 0 0 1 11-11v29Z" fill="#fff"/><circle cx="21" cy="26" r="1.500" fill="#111"/></svg>First Break</a></header><main>
 <h1>Manage internships</h1>
 <form id="login" class="panel"><label>Password<input id="key" type="password" autocomplete="current-password"></label><p class="error" id="err" role="alert"></p><button class="go">Open</button></form>
 <div id="app" class="stack" hidden><div class="acts"><a class="btn" href="post.html" target="_blank">Add an internship</a><button id="fresh">Refresh</button><button id="out">Lock</button></div><div class="acts tabs"><button id="v-posts">Internships</button><button id="v-students">Students</button></div><p id="sum" role="status"></p><div id="find" class="grid" hidden><label>Search<input id="word" type="search" placeholder="Name, college, city or skill"></label><label>Field<select id="want"><option value="">All fields</option></select></label></div><div id="list" class="stack"></div></div>
@@ -16,7 +16,7 @@ const study = a => [a.course, a.college].filter(Boolean).join(", "), place = a =
 const subject = (p, a) => `Introduction: ${a.name} for ${p.title} at ${p.company}`, body = (p, a, max = 1500) =>
 `Hello ${p.contact},
 
-Meet ${a.name}, who applied for your ${p.title} internship on Darwaza.
+Meet ${a.name}, who applied for your ${p.title} internship on First Break.
 
 ${study(a)}, graduating in ${a.grad}
 ${place(a) ? `Lives in: ${place(a)}\n` : ""}${a.cv ? "CV: attached\n" : ""}${a.linkedin ? `LinkedIn: ${a.linkedin}\n` : ""}${a.github ? `GitHub: ${a.github}\n` : ""}${a.link ? `Work: ${a.link}\n` : ""}Email: ${a.email}${a.phone ? `\nPhone: ${a.phone}` : ""}
@@ -27,13 +27,13 @@ ${[...a.note].slice(0, max).join("")}
 You are both on this email, so please reply to all to arrange a time to talk. Please never pay anyone a fee for this internship.
 
 Thank you,
-Darwaza`;
+First Break`;
 const q = encodeURIComponent, short = make => { let n = 1500, u; do { u = make(n); n -= 100; } while (u.length > 6000 && n > 0); return u; };   // very long links are refused; Copy always has the whole message
 const gmail = (p, a) => short(n => `https://mail.google.com/mail/?view=cm&fs=1&to=${q(p.email)}&cc=${q(a.email)}&su=${q(subject(p, a))}&body=${q(body(p, a, n))}`);
 const mail = (p, a) => short(n => `mailto:${q(p.email)}?cc=${q(a.email)}&subject=${q(subject(p, a))}&body=${q(body(p, a, n))}`);
 const intro = (p, a) => `<div class="stack intro"><p><b>To:</b> ${esc(p.email)}<br><b>Cc:</b> ${esc(a.email)}<br><b>Subject:</b> ${esc(subject(p, a))}</p><label>Message<textarea rows="9" readonly>${esc(body(p, a))}</textarea></label>${a.cv ? `<p class="warn">Download the CV and attach it before you send.</p>` : ""}${gmail(p, a).includes(q(body(p, a))) ? "" : `<p class="small soft">This message is long, so Gmail gets a shorter version. Copy it to send all of it.</p>`}
  <div class="acts"><a class="btn go" href="${esc(gmail(p, a))}" target="_blank" rel="noopener noreferrer">Open in Gmail</a><button data-copy="${a.id}">Copy message</button><a class="btn" href="${esc(mail(p, a))}">Open in another email app</a></div>${a.status === "new" ? `<p>After you press send in your email:</p><div class="acts"><button data-sent="${a.id}">I sent it</button></div>` : ""}</div>`;
-const wa = (p, a) => `https://wa.me/${a.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hi ${a.name}, this is Darwaza. I've introduced you to ${p.company} by email for the ${p.title} internship. Please check your inbox and spam folder.`)}`;
+const wa = (p, a) => `https://wa.me/${a.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hi ${a.name}, this is First Break. I've introduced you to ${p.company} by email for the ${p.title} internship. Please check your inbox and spam folder.`)}`;
 const links = a => { const l = [["linkedin", "LinkedIn"], ["github", "GitHub"], ["link", "See their work"]].filter(([k]) => /^https:\/\//.test(a[k] || "")).map(([k, t]) => `<a href="${esc(a[k])}" target="_blank" rel="noopener noreferrer">${t}</a>`); return l.length ? `<p>${l.join(" · ")}</p>` : ""; };
 const person = (p, a) => `<div class="person"><h3>${esc(a.name)}</h3><p>${esc(study(a))}, graduating in ${esc(a.grad)}${place(a) ? ` · ${esc(place(a))}` : ""}</p><p class="soft small">${esc(a.email)}${a.phone ? ` · ${esc(a.phone)}` : ""} · Applied ${day(a.created)}</p>${links(a)}<p class="note">${esc(a.note)}</p>
  <div class="acts">${a.cv ? `<button data-cv="${a.id}">Download CV</button>` : ""}<button class="go" data-intro="${a.id}" aria-expanded="${opened === a.id}">Introduce by email</button>${a.phone ? `<a class="btn" href="${esc(wa(p, a))}" target="_blank" rel="noopener">Message on WhatsApp</a>` : ""}<select data-person="${a.id}" aria-label="Status of ${esc(a.name)}">${Object.entries(APPLICANT).map(([k, v]) => `<option value="${k}"${k === a.status ? " selected" : ""}>${v}</option>`).join("")}</select><button class="bad" data-delete="person" data-id="${a.id}">Delete</button></div>${opened === a.id ? intro(p, a) : ""}</div>`;
@@ -41,7 +41,7 @@ const person = (p, a) => `<div class="person"><h3>${esc(a.name)}</h3><p>${esc(st
 const matches = p => students.filter(s => suits(p, s) && !people.some(a => a.post === p.id && a.email === s.email));
 const newsTitle = p => `${p.title} internship at ${p.company}`, news = p => `Hello,
 
-You joined Darwaza to hear about internships. This one may suit you.
+You joined First Break to hear about internships. This one may suit you.
 
 ${p.title} at ${p.company}
 Where: ${[p.city, p.remote ? "can be done from home" : ""].filter(Boolean).join(", ")}
@@ -54,7 +54,7 @@ ${new URL(`./#role-dw${p.id}`, location.href)}
 
 It's free. Never pay anyone for an internship. If you don't want these messages, reply STOP and we'll delete your details.
 
-Darwaza`;
+First Break`;
 const GROUP = 40, groups = l => Array.from({ length: Math.ceil(l.length / GROUP) }, (_, i) => l.slice(i * GROUP, (i + 1) * GROUP));
 const tell = p => { const l = matches(p); return `<div class="stack intro"><p>${l.map(s => `${esc(s.name)} (${esc(s.city)})`).join(", ")}</p><label>Message<textarea rows="9" readonly>${esc(news(p))}</textarea></label><p class="small soft">Students are added as Bcc, so they can't see each other's email addresses. Keep it that way.</p>
  <div class="acts">${groups(l).map((g, i) => `<a class="btn go" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&bcc=${q(g.map(s => s.email).join(","))}&su=${q(newsTitle(p))}&body=${q(news(p))}`)}">Open in Gmail${l.length > GROUP ? ` (${i * GROUP + 1} to ${i * GROUP + g.length})` : ""}</a>`).join("")}<button data-copy="1">Copy message</button><button data-emails="${p.id}">Copy email addresses</button></div></div>`; };
@@ -73,10 +73,10 @@ If you'd like to go ahead, pay ₹${HELP_PRICE} by UPI to [ADD YOUR UPI ID] and 
 
 If you're not happy with your CV, I'll give your money back. I can't promise an interview or an offer, and applying is always free. If you've changed your mind, just ignore this email.
 
-Darwaza`;
+First Break`;
 const helpRow = s => { const h = wants(s); return h ? `<div class="warn stack"><p><b>${HELP[s.helpstatus]}:</b> ${h.u ? `<a href="${esc(h.u)}" target="_blank" rel="noopener noreferrer">${esc(h.t)}</a>` : esc(h.t)} at ${esc(h.c)} · ${day(s.helped)}</p><div class="acts"><a class="btn go" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&to=${q(s.email)}&su=${q(`Help with your ${h.t} application`)}&body=${q(offer(s, h))}`)}">Open the offer in Gmail</a><select data-help="${s.id}" aria-label="Help for ${esc(s.name)}">${Object.entries(HELP).map(([k, v]) => `<option value="${k}"${k === s.helpstatus ? " selected" : ""}>${v}</option>`).join("")}</select></div></div>` : ""; };
 const student = s => `<div class="panel"><h3>${esc(s.name)}</h3>${helpRow(s)}<p>Wants ${esc(s.field === ANY ? "any field" : s.field)} · ${esc(WHERE[s.place] || "")}</p><p>${esc(study(s))}, graduating in ${esc(s.grad)} · ${esc(place(s))}</p>${s.skills ? `<p><b>Skills:</b> ${esc(s.skills)}</p>` : ""}<p class="soft small">${esc(s.email)}${s.phone ? ` · ${esc(s.phone)}` : ""} · Joined ${day(s.created)}</p>${links(s)}
- <div class="acts">${s.cv ? `<button data-cv="${s.id}" data-of="student">Download CV</button>` : ""}<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&to=${q(s.email)}`)}">Email in Gmail</a>${s.phone ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${s.phone.replace(/\D/g, "")}?text=${q(`Hi ${s.name}, this is Darwaza. You joined to hear about internships.`)}">Message on WhatsApp</a>` : ""}<button class="bad" data-delete="student" data-id="${s.id}">Delete</button></div></div>`;
+ <div class="acts">${s.cv ? `<button data-cv="${s.id}" data-of="student">Download CV</button>` : ""}<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(`https://mail.google.com/mail/?view=cm&fs=1&to=${q(s.email)}`)}">Email in Gmail</a>${s.phone ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${s.phone.replace(/\D/g, "")}?text=${q(`Hi ${s.name}, this is First Break. You joined to hear about internships.`)}">Message on WhatsApp</a>` : ""}<button class="bad" data-delete="student" data-id="${s.id}">Delete</button></div></div>`;
 const active = s => !!s.helpstatus && s.helpstatus !== "done";
 function drawStudents() {
   const words = $("word").value.toLowerCase().split(/\s+/).filter(Boolean), f = $("want").value, l = students.filter(s => (!f || s.field === f || s.field === ANY) && words.every(w => `${s.name} ${s.college} ${s.course} ${s.city} ${s.skills} ${s.email}`.toLowerCase().includes(w))).sort((a, b) => active(b) - active(a));

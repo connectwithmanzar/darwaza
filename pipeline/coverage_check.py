@@ -1,10 +1,10 @@
-"""What are we missing? Scores Darwaza against internships found somewhere it does not read.
+"""What are we missing? Scores First Break against internships found somewhere it does not read.
 
   python3 pipeline/coverage_check.py sample.csv
 
 sample.csv has one internship per line: employer,title (extra columns are ignored, a header line is fine).
 Pick about 50 a week at random from LinkedIn, Naukri, Internshala, Bayt, a college notice and so on, and write them
-down BEFORE searching Darwaza. Then add every missed employer to pipeline/companies.json or pipeline/candidates/.
+down BEFORE searching First Break. Then add every missed employer to pipeline/companies.json or pipeline/candidates/.
 """
 import csv, json, math, pathlib, re, sys
 OUT = pathlib.Path(__file__).parent.parent / "site" / "jobs.json"
@@ -26,4 +26,4 @@ if __name__ == "__main__":
     got = score(rows, json.loads(OUT.read_text())["internships"]); hit = sum(g[2] == "found" for g in got); lo, hi = interval(hit, len(got))
     for c, t, why in got:
         if why != "found": print(f"MISSED  {c} | {t} | {why}")
-    print(f"Darwaza had {hit} of {len(got)} ({hit / len(got):.0%}). The true figure is probably between {lo:.0%} and {hi:.0%}." + ("" if len(got) >= 100 else " Combine a few weeks: 100 or more gives a steadier answer."))
+    print(f"First Break had {hit} of {len(got)} ({hit / len(got):.0%}). The true figure is probably between {lo:.0%} and {hi:.0%}." + ("" if len(got) >= 100 else " Combine a few weeks: 100 or more gives a steadier answer."))

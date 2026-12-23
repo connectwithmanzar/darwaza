@@ -98,7 +98,7 @@ const say = w => `<p><b>${esc(w.t)}.</b>${w.q ? ` <q>${esc(w.q)}</q>` : ""}</p>`
 const payRow = r => { const p = payOf(r), l = r.x?.duration?.v; return p || l ? `<p><span class="pay">${esc(p || "Pay not given")}</span> · ${esc(l || "Length not given")}</p>` : `<p class="soft">Pay and length not given</p>`; };
 function dateRow(r, full) {
   const n = r.e ? daysTo(r.e, localDay()) : 99, by = !r.e ? "" : n > 3 ? `Apply by ${short(r.e)}` : `<span class="soon">${n < 1 ? "Closes today" : n === 1 ? "Closes tomorrow" : `Closes in ${n} days`}</span>`;
-  return `<p class="soft small">${[by, full || !r.e ? `Posted ${short(r.d)}` : "", r.s === "darwaza" ? "Posted on Darwaza by the company" : /^unstop/.test(r.s) ? "Listed on Unstop" : full ? "From the employer's careers page" : ""].filter(Boolean).join(" · ")}</p>`;
+  return `<p class="soft small">${[by, full || !r.e ? `Posted ${short(r.d)}` : "", r.s === "darwaza" ? "Posted on First Break by the company" : /^unstop/.test(r.s) ? "Listed on Unstop" : full ? "From the employer's careers page" : ""].filter(Boolean).join(" · ")}</p>`;
 }
 const chip = v => `<span class="chip ${v === "open" ? "" : v}">${LABEL[v]}</span>`;
 
@@ -173,7 +173,7 @@ function drawDeck(g) {
   $("lead").textContent = g.open.length ? "Swipe right to save, left to skip. These posts say students like you can apply." : "Nothing fits these choices today. Try another field or place below.";
   deck = nextUp(g); const top = deck.slice(0, 3), ids = top.map(r => r.id).join(); $("swb").hidden = !top.length;
   if ($("deck").dataset.ids === ids && ids) return; $("deck").dataset.ids = ids;
-  $("deck").innerHTML = top.reverse().map((r, i) => { const last = i === top.length - 1, f = fit(r, state.me), n = r.e ? daysTo(r.e, localDay()) : 99; return `<article class="sw" style="--f:${hue(r)}" data-f="${esc(r.f)}" ${last ? "" : "aria-hidden=\"true\" inert"}><span class="stamp" aria-hidden="true"></span><p><span class="pill">${r.s === "darwaza" ? "Hiring on Darwaza" : esc(NICK[r.f] || r.f)}</span> ${n <= 3 ? `<span class="pill">${n < 1 ? "Closes today" : n === 1 ? "Closes tomorrow" : `Closes in ${n} days`}</span>` : ""}</p><h2>${esc(r.t)}</h2><p>${esc(r.c)}<br>${esc(placeOf(r))}${r.r ? ", remote" : ""}</p>${r.x?.work?.[0] ? `<p class="does">${esc(r.x.work[0])}</p>` : ""}<p class="money">${esc(payOf(r) || "Pay not given")}</p><p>${esc([r.x?.duration?.v, f.why[0]?.t].filter(Boolean).join(" · "))}</p><button class="go" data-role="${esc(r.id)}">See details and apply</button></article>`; }).join("")
+  $("deck").innerHTML = top.reverse().map((r, i) => { const last = i === top.length - 1, f = fit(r, state.me), n = r.e ? daysTo(r.e, localDay()) : 99; return `<article class="sw" style="--f:${hue(r)}" data-f="${esc(r.f)}" ${last ? "" : "aria-hidden=\"true\" inert"}><span class="stamp" aria-hidden="true"></span><p><span class="pill">${r.s === "darwaza" ? "Hiring on First Break" : esc(NICK[r.f] || r.f)}</span> ${n <= 3 ? `<span class="pill">${n < 1 ? "Closes today" : n === 1 ? "Closes tomorrow" : `Closes in ${n} days`}</span>` : ""}</p><h2>${esc(r.t)}</h2><p>${esc(r.c)}<br>${esc(placeOf(r))}${r.r ? ", remote" : ""}</p>${r.x?.work?.[0] ? `<p class="does">${esc(r.x.work[0])}</p>` : ""}<p class="money">${esc(payOf(r) || "Pay not given")}</p><p>${esc([r.x?.duration?.v, f.why[0]?.t].filter(Boolean).join(" · "))}</p><button class="go" data-role="${esc(r.id)}">See details and apply</button></article>`; }).join("")
     || `<div class="none"><h2>You've seen them all</h2><p>New internships arrive every morning.</p>${state.skip.length ? `<button class="go" id="again">Show the ones I skipped</button>` : ""}</div>`;
   $("deck").querySelectorAll(".sw").forEach(c => { const over = () => c.scrollHeight > c.clientHeight + 1; if (over()) c.querySelector(".does")?.remove(); if (over()) c.classList.add("long"); }); // the title matters more than the extra lines
 }
@@ -197,7 +197,7 @@ $("skip").onclick = () => swipe(false); $("keep").onclick = () => swipe(true);
 let directOk = true;
 function drawDirect(list) {
   const n = list.length, names = [...new Set(list.map(r => r.c))];
-  $("here").hidden = !n; if (n) { $("here-t").textContent = n === 1 ? "1 internship you can apply to right here" : `${n} internships you can apply to right here`; $("here-p").textContent = `Posted on Darwaza by ${names.slice(0, 2).join(" and ")}${names.length > 2 ? " and others" : ""}. We introduce you to the company.`; }
+  $("here").hidden = !n; if (n) { $("here-t").textContent = n === 1 ? "1 internship you can apply to right here" : `${n} internships you can apply to right here`; $("here-p").textContent = `Posted on First Break by ${names.slice(0, 2).join(" and ")}${names.length > 2 ? " and others" : ""}. We introduce you to the company.`; }
   $("direct").innerHTML = list.map(r => card(r, null, true)).join("") || `<li><h3>${directOk ? "Nothing is open here today" : "These didn't load"}</h3><p>${directOk ? "New companies are joining. Until then, look through every other internship we've found." : "Please refresh the page to try again."}</p><div class="acts"><a class="btn" href="#find">Find other internships</a></div></li>`;
 }
 
@@ -320,11 +320,11 @@ async function noHelp(r) {
   state.help = null; save(); $("kit").close(); toast("Cancelled. You don't owe anything.");
 }
 
-/* ---------- applying on Darwaza, for internships companies posted here ---------- */
+/* ---------- applying on First Break, for internships companies posted here ---------- */
 const drafts = {};
 function applyForm(r) { // who they are comes from the details they joined with, so this only asks for a message
   const j = joined(), p = j?.form || {};
-  if (!j?.token) return `<div class="panel stack" id="apply"><h3>Open your private link to apply</h3><p>You joined in another browser. Open Darwaza there, select “Change my details”, and send yourself the private link. Open it here and you can apply.</p></div>`;
+  if (!j?.token) return `<div class="panel stack" id="apply"><h3>Open your private link to apply</h3><p>You joined in another browser. Open First Break there, select “Change my details”, and send yourself the private link. Open it here and you can apply.</p></div>`;
   return `<form class="panel stack" id="apply" novalidate style="grid-template-columns:minmax(0,1fr)"><h3>Apply to ${esc(r.c)}</h3><p><b>${esc(p.name)}</b><br>${esc([p.course, p.college].filter(Boolean).join(", "))}, graduating in ${esc(p.grad)}<br>${esc([p.email, p.phone].filter(Boolean).join(" · "))}<br>${j.cv ? "Your CV will be included." : "No CV added yet."} <a href="${joinLink(r)}">${j.cv ? "Change my details" : "Add a CV or change my details"}</a></p>
    <label>Your message to the company<textarea name="note" maxlength="1500" placeholder="Why you want this internship, and something you've done that's close to it">${esc(drafts[r.id])}</textarea></label><label class="fax" aria-hidden="true">Fax<input name="fax" tabindex="-1" autocomplete="off"></label>
    <p class="tag" id="aerr" role="alert"></p><button class="go big">Agree and apply</button><p class="soft small">This shares your details${j.cv ? ", CV" : ""} and message with ${esc(r.c)} for this internship. You can withdraw from Applications. We delete applications after about 90 days.</p></form>`;
@@ -395,7 +395,7 @@ for (const t of TABS) $("t-" + t).onclick = () => { state.tab = t; shown = 20; s
 for (const id of ["find-text", "paid-only", "high-only"]) $(id).addEventListener("input", () => { shown = 20; draw(); });
 $("more").onclick = () => { shown += 20; draw(); };
 $("kx").onclick = () => $("kit").close(); $("kit").addEventListener("close", () => { run++; if (location.hash.startsWith("#role-")) history.replaceState(null, "", location.hash.startsWith("#role-dw") ? "#apply-here" : "#find"); });
-$("copyrate").onclick = () => { const s = results(); copy(`Darwaza results: ${s.sent} sent, ${s.back} replies, ${s.talks} interviews or offers.`, "Results copied"); };
+$("copyrate").onclick = () => { const s = results(); copy(`First Break results: ${s.sent} sent, ${s.back} replies, ${s.talks} interviews or offers.`, "Results copied"); };
 $("offer").oninput = () => drawFlags();
 $("profile").onsubmit = e => { e.preventDefault(); if (!loaded) return;
   if (inputsEmpty()) { $("tune").open = true; $("field").focus(); return toast("Choose a field first, so AI knows what to look for."); }
@@ -403,8 +403,8 @@ $("profile").onsubmit = e => { e.preventDefault(); if (!loaded) return;
 const inputsEmpty = () => (!state.me.field || state.me.field === FIELDS[0]) && !["skills", "course", "about"].some(k => (state.me[k] || "").trim());
 $("home").parentElement.hidden = !GULF_ON;
 $("last").onclick = () => { location.hash = "picks"; };
-$("tell").href = `https://wa.me/?text=${encodeURIComponent(`Darwaza shows internships in India, and which ones you can apply for. It reads employers' posts and shows the line that matters. Free, no account needed: ${location.origin}${location.pathname}`)}`; $("tell").hidden = !!claudeAI;
-$("tell-here").href = `https://wa.me/?text=${encodeURIComponent(`Internships you can apply to directly on Darwaza. Join free, send one message, and we introduce you to the company. Free for students: ${new URL("apply", location.href)}`)}`; $("tell-here").hidden = !!claudeAI;
+$("tell").href = `https://wa.me/?text=${encodeURIComponent(`First Break shows internships in India, and which ones you can apply for. It reads employers' posts and shows the line that matters. Free, no account needed: ${location.origin}${location.pathname}`)}`; $("tell").hidden = !!claudeAI;
+$("tell-here").href = `https://wa.me/?text=${encodeURIComponent(`Internships you can apply to directly on First Break. Join free, send one message, and we introduce you to the company. Free for students: ${new URL("apply", location.href)}`)}`; $("tell-here").hidden = !!claudeAI;
 $("fill").onclick = () => { const resume = $("about").value.trim(); if (resume.length < 40) return toast("Paste your resume text first"); busy($("fill"), "Reading your resume…", async () => {
   try { const r = await ai("resume", { resume: resume.slice(0, 8000) }), keys = ["name", "course", "skills", "about"], before = { ...state.me };
     const put = m => { for (const k of keys) $(k).value = state.me[k] = m[k] || ""; save(); draw(); };

@@ -1,4 +1,4 @@
-# Darwaza
+# First Break
 
 A free site that tells college students which internships in India they can actually get. It reads each post in full, sorts it into **Open to you**, **Ask first** or **Not for you**, and quotes the employer's line.
 
