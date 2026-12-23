@@ -3,3 +3,7 @@ pages_build_output_dir = "site"
 compatibility_date = "2026-12-01"
 [ai]
 binding = "AI"
+[[d1_databases]]
+binding = "DB"
+database_name = "darwaza-trial"
+database_id = "065be550-cfca-4ebd-b516-3354560166ae"
