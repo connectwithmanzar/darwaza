@@ -7,13 +7,13 @@
 </main><script type="module">
 import { APPLICANT, POST } from "./trial.js";
 const $ = id => document.getElementById(id), esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), day = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-let key = sessionStorage.getItem("dk") || "", posts = [], people = [];
+let key = sessionStorage.getItem("dk") || "", posts = [], people = [], opened = 0;
 async function call(act, data = {}) { let r; try { r = await (await fetch("api/trial", { method: "POST", headers: { "Content-Type": "application/json", "X-Admin-Key": key }, body: JSON.stringify({ act, data }) })).json(); } catch { r = { error: "Couldn't reach the server. Please try again." }; } if (r.error) throw new Error(r.error); return r; }
 const safe = fn => async (...a) => { try { await fn(...a); } catch (e) { $("app").hidden ? $("err").textContent = e.message : $("sum").textContent = e.message; } };
 const load = async () => { ({ posts, people } = await call("list")); sessionStorage.setItem("dk", key); $("login").hidden = true; $("app").hidden = false; draw(); };
 const study = a => [a.course, a.college].filter(Boolean).join(", "), place = a => [a.city, a.country].filter(Boolean).join(", ");
-// The introduction is sent from your own email app, so nothing leaves without you pressing send.
-const mail = (p, a) => `mailto:${encodeURIComponent(p.email)}?cc=${encodeURIComponent(a.email)}&subject=${encodeURIComponent(`Introduction: ${a.name} for ${p.title} at ${p.company}`)}&body=${encodeURIComponent(
+// The introduction opens in your own email, so nothing leaves without you pressing send.
+const subject = (p, a) => `Introduction: ${a.name} for ${p.title} at ${p.company}`, body = (p, a, max = 1500) =>
 `Hello ${p.contact},
 
 Meet ${a.name}, who applied for your ${p.title} internship on Darwaza.
@@ -22,16 +22,21 @@ ${study(a)}, graduating in ${a.grad}
 ${place(a) ? `Lives in: ${place(a)}\n` : ""}${a.cv ? "CV: attached\n" : ""}${a.linkedin ? `LinkedIn: ${a.linkedin}\n` : ""}${a.github ? `GitHub: ${a.github}\n` : ""}${a.link ? `Work: ${a.link}\n` : ""}Email: ${a.email}${a.phone ? `\nPhone: ${a.phone}` : ""}
 
 In their words:
-${a.note.slice(0, 900)}
+${[...a.note].slice(0, max).join("")}
 
 You are both on this email, so please reply to all to arrange a time to talk. Please never pay anyone a fee for this internship.
 
 Thank you,
-Darwaza`)}`;
+Darwaza`;
+const q = encodeURIComponent, short = make => { let n = 1500, u; do { u = make(n); n -= 100; } while (u.length > 6000 && n > 0); return u; };   // very long links are refused; Copy always has the whole message
+const gmail = (p, a) => short(n => `https://mail.google.com/mail/?view=cm&fs=1&to=${q(p.email)}&cc=${q(a.email)}&su=${q(subject(p, a))}&body=${q(body(p, a, n))}`);
+const mail = (p, a) => short(n => `mailto:${q(p.email)}?cc=${q(a.email)}&subject=${q(subject(p, a))}&body=${q(body(p, a, n))}`);
+const intro = (p, a) => `<div class="stack intro"><p><b>To:</b> ${esc(p.email)}<br><b>Cc:</b> ${esc(a.email)}<br><b>Subject:</b> ${esc(subject(p, a))}</p><label>Message<textarea rows="9" readonly>${esc(body(p, a))}</textarea></label>${a.cv ? `<p class="warn">Download the CV and attach it before you send.</p>` : ""}${gmail(p, a).includes(q(body(p, a))) ? "" : `<p class="small soft">This message is long, so Gmail gets a shorter version. Copy it to send all of it.</p>`}
+ <div class="acts"><a class="btn go" href="${esc(gmail(p, a))}" target="_blank" rel="noopener noreferrer">Open in Gmail</a><button data-copy="${a.id}">Copy message</button><a class="btn" href="${esc(mail(p, a))}">Open in another email app</a></div>${a.status === "new" ? `<p>After you press send in your email:</p><div class="acts"><button data-sent="${a.id}">I sent it</button></div>` : ""}</div>`;
 const wa = (p, a) => `https://wa.me/${a.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hi ${a.name}, this is Darwaza. I've introduced you to ${p.company} by email for the ${p.title} internship. Please check your inbox and spam folder.`)}`;
 const links = a => { const l = [["linkedin", "LinkedIn"], ["github", "GitHub"], ["link", "See their work"]].filter(([k]) => /^https:\/\//.test(a[k] || "")).map(([k, t]) => `<a href="${esc(a[k])}" target="_blank" rel="noopener noreferrer">${t}</a>`); return l.length ? `<p>${l.join(" · ")}</p>` : ""; };
-const person = (p, a) => `<div class="person"><h3>${esc(a.name)}</h3><p>${esc(study(a))}, graduating in ${esc(a.grad)}${place(a) ? ` · ${esc(place(a))}` : ""}</p><p class="soft small">${esc(a.email)}${a.phone ? ` · ${esc(a.phone)}` : ""} · Applied ${day(a.created)}</p>${links(a)}<p class="note">${esc(a.note)}</p>${a.cv ? `<p class="small soft">Download the CV first, then attach it to the introduction email yourself.</p>` : ""}
- <div class="acts">${a.cv ? `<button data-cv="${a.id}">Download CV</button>` : ""}<a class="btn go" href="${esc(mail(p, a))}" data-intro="${a.id}">Introduce by email</a>${a.phone ? `<a class="btn" href="${esc(wa(p, a))}" target="_blank" rel="noopener">Message on WhatsApp</a>` : ""}<select data-person="${a.id}" aria-label="Status of ${esc(a.name)}">${Object.entries(APPLICANT).map(([k, v]) => `<option value="${k}"${k === a.status ? " selected" : ""}>${v}</option>`).join("")}</select><button class="bad" data-delete="person" data-id="${a.id}">Delete</button></div></div>`;
+const person = (p, a) => `<div class="person"><h3>${esc(a.name)}</h3><p>${esc(study(a))}, graduating in ${esc(a.grad)}${place(a) ? ` · ${esc(place(a))}` : ""}</p><p class="soft small">${esc(a.email)}${a.phone ? ` · ${esc(a.phone)}` : ""} · Applied ${day(a.created)}</p>${links(a)}<p class="note">${esc(a.note)}</p>
+ <div class="acts">${a.cv ? `<button data-cv="${a.id}">Download CV</button>` : ""}<button class="go" data-intro="${a.id}" aria-expanded="${opened === a.id}">Introduce by email</button>${a.phone ? `<a class="btn" href="${esc(wa(p, a))}" target="_blank" rel="noopener">Message on WhatsApp</a>` : ""}<select data-person="${a.id}" aria-label="Status of ${esc(a.name)}">${Object.entries(APPLICANT).map(([k, v]) => `<option value="${k}"${k === a.status ? " selected" : ""}>${v}</option>`).join("")}</select><button class="bad" data-delete="person" data-id="${a.id}">Delete</button></div>${opened === a.id ? intro(p, a) : ""}</div>`;
 function draw() {
   $("sum").textContent = `${posts.filter(p => p.status === "pending").length} to check, ${posts.filter(p => p.status === "live").length} live, ${people.length} applicant${people.length === 1 ? "" : "s"}, ${people.filter(a => a.status === "new").length} waiting for an introduction.`;
   $("list").innerHTML = ["pending", "live", "closed"].map(s => { const mine = posts.filter(p => p.status === s); return mine.length ? `<h2>${POST[s]}</h2>` + mine.map(p => { const who = people.filter(a => a.post === p.id); return `<div class="panel"><h3>${esc(p.title)}</h3><p>${esc(p.company)} · ${esc([p.city, p.remote ? "Remote" : ""].filter(Boolean).join(" · "))} · ${p.stipend ? `₹${p.stipend.toLocaleString("en-IN")} a month` : "Unpaid"} · ${p.months} month${p.months === 1 ? "" : "s"} · ${p.openings} opening${p.openings === 1 ? "" : "s"}</p><p class="soft small">Last date ${day(p.closes)} · ${esc(p.contact)}, ${esc(p.email)} · <a href="${esc(p.website)}" target="_blank" rel="noopener noreferrer">Website</a></p>
@@ -42,9 +47,11 @@ function draw() {
 }
 $("login").onsubmit = e => { e.preventDefault(); key = $("key").value; $("err").textContent = ""; safe(load)(); };
 $("fresh").onclick = safe(load); $("out").onclick = () => { sessionStorage.removeItem("dk"); location.reload(); };
-$("list").onclick = safe(async e => { const b = e.target.closest("[data-post],[data-delete],[data-intro],[data-cv]"); if (!b) return; const id = +(b.dataset.id || b.dataset.intro || b.dataset.cv);
+$("list").onclick = safe(async e => { const b = e.target.closest("[data-post],[data-delete],[data-intro],[data-cv],[data-copy],[data-sent]"); if (!b) return; const id = +(b.dataset.id || b.dataset.intro || b.dataset.cv || b.dataset.copy || b.dataset.sent);
   if (b.dataset.cv) { const { pdf } = await call("get-cv", { id }), l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(pdf), c => c.charCodeAt(0))], { type: "application/pdf" })); l.download = `${people.find(a => a.id === id).name.replace(/[^\p{L}\p{N} .-]/gu, "")} CV.pdf`; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 6e4); return; }
-  if (b.dataset.intro) { const a = people.find(a => a.id === id); if (a.status === "new") { await call("set-person", { id, status: "introduced" }); await load(); } return; }
+  if (b.dataset.intro) { opened = opened === id ? 0 : id; draw(); $("list").querySelector(opened ? ".intro textarea" : `[data-intro="${id}"]`).focus(); return; }
+  if (b.dataset.copy) { const t = b.closest(".intro").querySelector("textarea"); try { await navigator.clipboard.writeText(t.value); b.textContent = "Copied"; } catch { t.select(); b.textContent = "Selected. Now copy it"; } return; }
+  if (b.dataset.sent) { await call("set-person", { id, status: "introduced" }); opened = 0; await load(); return; }
   if (b.dataset.delete) { // two taps, because this can't be undone
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = b.dataset.delete === "post" ? "Delete it and its applicants?" : "Delete for good?"; return; }
     await call("delete-" + b.dataset.delete, { id }); } else await call("set-post", { id, status: b.dataset.post });
